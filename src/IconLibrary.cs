@@ -61,12 +61,12 @@ namespace HexMapEditor
             if (!Path.GetFileName(path).StartsWith("icon-", StringComparison.Ordinal)) throw new IOException("Ścieżka biblioteki jest zbyt długa, aby zachować prefiks icon- i sufiks kolizji. Nie zmieniono plików.");
             return path;
         }
-        public static List<LibraryIcon> Load(string directory, out string warning)
+        public static List<LibraryIcon> Load(string directory, out string warning, bool update=true)
         {
             var errors = new List<string>();
-            var result = ReadCatalog(directory, errors);
+            var result = LibraryMetadata.Read(directory,"*.json",Read,i=>i.Id,(i,path)=>i.FilePath=path,IconAssets.MaxAssets,errors,update:update);
             string marker = Path.Combine(directory, ".starter-icons-v2");
-            if (!File.Exists(marker))
+            if (update && !File.Exists(marker))
             {
                 try
                 {
@@ -84,10 +84,6 @@ namespace HexMapEditor
                 catch (UnauthorizedAccessException error) { errors.Add(error.Message); }
             }
             warning = String.Join(Environment.NewLine,errors); return LibrarySequence.Sort(result, i => i.LibraryOrder, i => i.Id);
-        }
-        static List<LibraryIcon> ReadCatalog(string directory, List<string> errors)
-        {
-            return LibraryMetadata.Read(directory,"*.json",Read,i=>i.Id,(i,path)=>i.FilePath=path,IconAssets.MaxAssets,errors);
         }
     }
     internal sealed class IconLibraryChange

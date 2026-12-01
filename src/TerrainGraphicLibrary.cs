@@ -33,7 +33,7 @@ namespace HexMapEditor
             {
                 string catalog = LibraryMetadata.Catalog(to.Path);
                 TerrainGraphicLibrary.ReadSource(catalog, to.Asset.SourceId, to.SourceFile);
-                foreach (string path in LibraryMetadata.Files(catalog,"terrain-*.json"))
+                foreach (string path in TerrainGraphicLibrary.Paths(catalog))
                 {
                     if (from != null && String.Equals(path, from.Path, StringComparison.OrdinalIgnoreCase)) continue;
                     if (LibraryMetadata.ReadIdentity(path) == to.Id) throw new IOException("Inny plik ma już to samo ID grafiki: " + path);
@@ -73,7 +73,7 @@ namespace HexMapEditor
         }
         internal static GraphicSource ReadSource(string directory, string id, string file, Dictionary<string, GraphicSource> sources = null)
         {
-            string key = id + "\n" + file;
+            string key = directory + "\n" + id + "\n" + file;
             GraphicSource source;
             if (sources != null && sources.TryGetValue(key, out source)) return source;
             source = ReadSourceFile(directory, id, file);
@@ -85,6 +85,12 @@ namespace HexMapEditor
             var binary = LibraryImageStore.Find(directory, id, file);
             if (binary != null) return binary;
             string path = SourcePath(directory, id);
+            string legacy = LibraryLayout.LegacyTerrainGraphics(directory);
+            if (!File.Exists(path) && legacy != null && Directory.Exists(legacy))
+            {
+                LibraryImageStore.CheckCatalog(legacy);
+                path = SourcePath(legacy,id);
+            }
             LibraryImageStore.RequireOrdinaryPath(Path.GetDirectoryName(path));
             LibraryImageStore.RequireOrdinaryPath(path);
             if (new FileInfo(path).Length > GraphicLimits.SourceJsonBytes) throw new InvalidDataException("Za duży plik źródła.");
@@ -94,13 +100,45 @@ namespace HexMapEditor
             source.MakeLibraryReference(path); // Keep metadata in the catalog, pin immutable bytes only when selected.
             return source;
         }
-        internal static List<TerrainGraphic> Load(string directory, out string warning)
+        internal static IEnumerable<string> Paths(string directory, List<string> errors=null)
         {
+            var files = LibraryMetadata.Files(directory,"terrain-*.json",errors);
+            var legacy = LibraryLayout.LegacyTerrainGraphics(directory);
+            return legacy==null?files:files.Concat(LibraryMetadata.Files(legacy,"terrain-*.json",errors));
+        }
+
+        internal static List<TerrainGraphic> Load(string directory, out string warning, bool update=true)
+        {
+            directory = System.IO.Path.GetFullPath(directory);
             var errors = new List<string>();
             var sources = new Dictionary<string, GraphicSource>();
             var items = LibraryMetadata.Read(directory, "terrain-*.json", path=>Read(path,sources), i=>i.Id, (i,path)=>i.Path=path,
                 GraphicLimits.LibraryEntries, errors,
-                (entries,item)=>GraphicSources.Collect(entries.Select(e=>e.Asset.Source).Concat(new[]{item.Asset.Source}),true));
+                (entries,item)=>GraphicSources.Collect(entries.Select(e=>e.Asset.Source).Concat(new[]{item.Asset.Source}),true),update);
+            var legacy = LibraryLayout.LegacyTerrainGraphics(directory);
+            if(legacy!=null&&Directory.Exists(legacy))
+            {
+                LibraryImageStore.CheckCatalog(legacy);
+                foreach(var path in LibraryMetadata.Files(legacy,"terrain-*.json",errors))
+                {
+                    try
+                    {
+                        LibraryImageStore.RequireOrdinaryPath(path);
+                        var item = Read(path,sources);
+                        var existing = items.FirstOrDefault(entry=>entry.Id==item.Id);
+                        if(existing!=null&&!existing.Bytes.SequenceEqual(item.Bytes))throw new IOException("Dwa różne wpisy mają to samo ID.");
+                        if(existing==null)
+                        {
+                            if(items.Count>=GraphicLimits.LibraryEntries)throw new IOException("Limit wpisów biblioteki.");
+                            GraphicSources.Collect(items.Select(entry=>entry.Asset.Source).Concat(new[]{item.Asset.Source}),true);
+                        }
+                        if(update)try{LibraryLayout.MoveTerrainGraphic(directory,item);}
+                        catch(Exception error){errors.Add(path+": "+error.Message);}
+                        if(existing==null)items.Add(item);
+                    }
+                    catch(Exception error){errors.Add(path+": "+error.Message);}
+                }
+            }
             warning = String.Join(Environment.NewLine, errors);
             return LibrarySequence.Sort(items, i => i.LibraryOrder, i => i.Id).ToList();
         }
@@ -111,6 +149,8 @@ namespace HexMapEditor
             if (before == null && entries.Count() >= GraphicLimits.LibraryEntries) throw new InvalidDataException("Limit 128 aktywnych grafik biblioteki.");
             TerrainTextures.Validate(asset);
             GraphicSources.Collect(entries.Where(e => before == null || e.Id != before.Id).Select(e => e.Asset.Source).Concat(new[] { asset.Source }), true);
+            // A legacy entry whose move failed still owns its old catalog and its relative source.
+            if(before!=null)directory=LibraryMetadata.Catalog(before.Path);
             var path = LibraryMetadata.Destination(directory, "terrain-" + PresetFiles.Stem(name), before == null ? null : before.Path, allowSuffix);
             if (!Path.GetFileName(path).StartsWith("terrain-", StringComparison.Ordinal))
                 throw new IOException("Za długa ścieżka biblioteki grafik terenów.");

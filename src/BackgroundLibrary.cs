@@ -36,12 +36,12 @@ namespace HexMapEditor
             item.Settings.LibraryId=item.Id;BackgroundRenderer.Validate(item.Settings);
             item.Path=System.IO.Path.GetFullPath(path);item.Bytes=bytes;return item;
         }
-        internal static List<BackgroundEntry> Load(string directory,out string warning)
+        internal static List<BackgroundEntry> Load(string directory,out string warning,bool update=true)
         {
             var errors=new List<string>();var sources=new Dictionary<string,GraphicSource>();
             var items=LibraryMetadata.Read(directory,"background-*.json",path=>Read(path,sources),i=>i.Id,(i,path)=>i.Path=path,
                 GraphicLimits.LibraryEntries,errors,
-                (entries,item)=>GraphicSources.Collect(entries.Select(i=>i.Settings.Source).Concat(new[]{item.Settings.Source}),true));
+                (entries,item)=>GraphicSources.Collect(entries.Select(i=>i.Settings.Source).Concat(new[]{item.Settings.Source}),true),update);
             warning=String.Join(Environment.NewLine,errors);return LibrarySequence.Sort(items,i=>i.LibraryOrder,i=>i.Id).ToList();
         }
         internal static BackgroundEntry Prepare(string directory,BackgroundEntry before,string name,MapBackground settings,IEnumerable<BackgroundEntry> items)

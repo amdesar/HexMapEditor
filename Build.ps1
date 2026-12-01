@@ -43,7 +43,7 @@ try {
 }
 $tempDir = Join-Path ([IO.Path]::GetDirectoryName($target)) ('.build-' + [Guid]::NewGuid().ToString('N'))
 $temp = Join-Path $tempDir ([IO.Path]::GetFileName($target))
-$references = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Web.Extensions.dll','System.Xaml.dll')
+$references = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Web.Extensions.dll','System.Xaml.dll','System.Xml.dll','System.Xml.Linq.dll','System.IO.Compression.dll','System.IO.Compression.FileSystem.dll')
 $references += @('PresentationFramework.dll','PresentationCore.dll','WindowsBase.dll','WindowsFormsIntegration.dll') | ForEach-Object { 'WPF\' + $_ }
 $arguments = @('/nologo','/optimize+',('/target:' + $(if ($TestSource) { 'exe' } else { 'winexe' })),('/main:' + $EntryPoint),('/out:' + $temp),('/win32icon:' + $icon))
 foreach ($reference in $references) {
@@ -52,6 +52,13 @@ foreach ($reference in $references) {
     $arguments += '/reference:' + $path
 }
 $arguments += $sources | ForEach-Object FullName
+$pdf = Join-Path $PSScriptRoot 'third_party/PDFsharp/PdfSharp-gdi.dll'
+if ((Get-FileHash -LiteralPath $pdf -Algorithm SHA256).Hash -ne '523783DECF728F01286F7C28F8F523DB616151FD33E19EA735DD4A5FAA3C390E') {
+    throw 'Niezgodna suma dostarczonego PDFsharp 1.50.5147.'
+}
+$arguments += '/reference:' + $pdf
+$arguments += '/resource:' + $pdf + ',HexMapEditor.PdfSharp-gdi.dll'
+$arguments += '/resource:' + (Join-Path $PSScriptRoot 'third_party/PDFsharp/LICENSE') + ',HexMapEditor.PdfSharp-LICENSE'
 if ($TestSource) { $arguments += $TestSource }
 [IO.Directory]::CreateDirectory($tempDir) | Out-Null
 try {

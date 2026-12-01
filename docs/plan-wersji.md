@@ -29,12 +29,12 @@
 | 0.13.4 | Szybkie warstwy Widoku, lokalna historia pól narzędzi, panel aktualizacji, kontrast, tło ze schowka, O programie i upuszczanie map |
 | 0.13.5 | AltGr w opisie heksa, wagi wyglądu, wyszukiwanie i sortowanie w bibliotekach grafik, selektywna gumka i poprawki odbiorcze |
 | 0.13.6 | Podgląd gumki podczas gestu, zapis osadzonego presetu, import grafik z otwartych map i raport odwołań do oryginałów |
-| 0.13.x | Końcowa stabilizacja i uzgodnione testy |
+| 0.14.0 | Eksport projektu, użytych grafik, obrazu i informacji o heksach, uproszczona Library, filtr importu i globalny zakres gumki |
 | 1.0.0 | Wyłącznie oznaczenia wersji, bez nowych zmian funkcjonalnych/stylistycznych |
 
 Wszystkie funkcje, poprawki i audyty kończą się przed1.0. Od1.0 nowsze wydania mają otwierać mapy/presety/biblioteki1.0 i kolejnych publicznych wersji. Nie wdrażamy teraz systemu przyszłych migracji ani konwersji0.x.
 
-Merge heksów i import osadzonych zasobów mapy do Library dopiero po1.0. Pozostałe backlogi paneli, UX zapisów presetów, lokalnych ustawień/górnego paska i kolejki pozostają odrębne. High/Low **nigdy nie będzie utrwalany** także przez przyszłe ustawienia lokalne.
+Scalanie heksów pozostaje odłożone. Osadzone zasoby można importować z otwartych map. Pozostałe backlogi paneli, UX zapisów presetów, lokalnych ustawień/górnego paska i kolejki pozostają odrębne. High/Low pozostaje ustawieniem sesji.
 
 [Uzupełnienia UI po 0.8](backlog-ui-po-0.8.md): toasty po zakładkach (patch nieustalony), kopiowanie/wklejanie po1.0 po rozmowie z GM, widoczne źródła z metadanymi obok/kolejką w0.13 oraz ewentualne menu zamykania kart w0.11. Wyłącznie zapis pomysłów, bez wdrożenia w0.8.
 

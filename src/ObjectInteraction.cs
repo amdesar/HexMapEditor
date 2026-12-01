@@ -45,10 +45,10 @@ namespace HexMapEditor
             var targets=new HashSet<string>(ids);objectDragBefore=map.Objects.Where(o=>targets.Contains(o.Id)&&!GroupRules.Effective(map,o).Locked).ToDictionary(o=>o.Id,o=>o.Copy());objectDragStart=point;objectPreviousCursor=point;objectGesture=new EditAction{Label="Ruch obiektów"};objectMoving=true;skippedLocked=targets.Count-objectDragBefore.Count;
             if(skippedLocked>0)statusLabel.Text="Pominięto zablokowane obiekty: "+skippedLocked;
         }
-        void DrawObjects(Graphics g)
+        void DrawObjects(Graphics g,PointF origin,float zoom,bool export)
         {
-            var state=g.Save();g.TranslateTransform(pan.X,pan.Y);g.ScaleTransform(scale,scale);
-            var preview=EraserPreview;
+            var state=g.Save();g.TranslateTransform(origin.X,origin.Y);g.ScaleTransform(zoom,zoom);
+            var preview=export?null:EraserPreview;
             using(var visible=VisibleObjectRegion(preview:preview!=null)){
                 var frames = map.Groups.Where(group => group.FrameEnabled)
                     .SelectMany(group => group.Members.Select(id => new { Id = id, group.FrameColor }))
@@ -62,14 +62,14 @@ namespace HexMapEditor
                     string color;
                     if (frames.TryGetValue(obj.Id, out color))
                     {
-                        using (var pen = new Pen(ColorTranslator.FromHtml(color), 3 / scale))
+                        using (var pen = new Pen(ColorTranslator.FromHtml(color), 3 / zoom))
                         {
                             pen.DashStyle = DashStyle.Dash;
-                            var frame = RectangleF.Inflate(bounds, 1 / scale, 1 / scale);
+                            var frame = RectangleF.Inflate(bounds, 1 / zoom, 1 / zoom);
                             g.DrawRectangle(pen, frame.X, frame.Y, frame.Width, frame.Height);
                         }
                     }
-                    if (selectedObjects.Contains(obj.Id))
+                    if (!export&&selectedObjects.Contains(obj.Id))
                     {
                         var outline = RectangleF.Inflate(bounds, 6 / scale, 6 / scale);
                         using (var pen = new Pen(ChoiceStyle.ActiveBorder, 2 / scale))
@@ -78,7 +78,7 @@ namespace HexMapEditor
                     g.Restore(decorationState);
                 }
             }g.Restore(state);
-            if(objectSelecting&&selectionPath.Count>1)using(var pen=new Pen(ChoiceStyle.ActiveBorder,1.5f)){var points=selectionPath.Select(Screen).ToArray();if(selectionKind==1){g.DrawLines(pen,points);g.DrawLine(pen,points[points.Length-1],points[0]);}else{var r=SelectionRectangle(selectionPath[0],selectionPath[selectionPath.Count-1]);var a=Screen(r.Location);g.DrawRectangle(pen,a.X,a.Y,r.Width*scale,r.Height*scale);}}
+            if(!export&&objectSelecting&&selectionPath.Count>1)using(var pen=new Pen(ChoiceStyle.ActiveBorder,1.5f)){var points=selectionPath.Select(Screen).ToArray();if(selectionKind==1){g.DrawLines(pen,points);g.DrawLine(pen,points[points.Length-1],points[0]);}else{var r=SelectionRectangle(selectionPath[0],selectionPath[selectionPath.Count-1]);var a=Screen(r.Location);g.DrawRectangle(pen,a.X,a.Y,r.Width*scale,r.Height*scale);}}
         }
         static RectangleF SelectionRectangle(PointF a,PointF b){return RectangleF.FromLTRB(Math.Min(a.X,b.X),Math.Min(a.Y,b.Y),Math.Max(a.X,b.X),Math.Max(a.Y,b.Y));}
         bool ObjectMouseDown(MouseEventArgs e)

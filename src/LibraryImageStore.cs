@@ -16,14 +16,14 @@ namespace HexMapEditor
         internal static string Sources(string catalog)
         {
             var path = new DirectoryInfo(Path.GetFullPath(catalog));
-            if (path.Parent != null && new[] { "Icons", "Objects", "Backgrounds" }.Contains(path.Name, StringComparer.OrdinalIgnoreCase))
+            if (path.Parent != null && new[] { "Icons", "Objects", "Backgrounds", "Terrains" }.Contains(path.Name, StringComparer.OrdinalIgnoreCase))
                 path = path.Parent;
             else if (path.Parent != null && path.Parent.Parent != null &&
                 path.Name.Equals("Graphics", StringComparison.OrdinalIgnoreCase) && path.Parent.Name.Equals("Terrains", StringComparison.OrdinalIgnoreCase))
                 path = path.Parent.Parent;
             return Path.Combine(path.FullName, "Sources");
         }
-        static string Extension(byte[] bytes)
+        internal static string Extension(byte[] bytes)
         {
             if (bytes.Length >= 8 && bytes[0] == 137 && bytes[1] == 80 && bytes[2] == 78 && bytes[3] == 71) return ".png";
             if (bytes.Length >= 3 && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255) return ".jpg";

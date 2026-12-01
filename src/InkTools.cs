@@ -40,7 +40,7 @@ namespace HexMapEditor
         bool BeginInk(MouseEventArgs e)
         {
             if(gestureTool!=EditorTool.Stylus&&gestureTool!=EditorTool.Eraser)return false;
-            if(e.Button==MouseButtons.Right){if(gestureTool==EditorTool.Stylus){using(var g=canvas.CreateGraphics()){pointerDpiFactor=g.DpiX/96f;pointerDiameter=18*pointerDpiFactor+2;}AgePointer();pointerActive=true;((InkCanvas)canvas).PointerHidden=true;PointerAt(e.Location);}else ClearInk();return true;}
+            if(e.Button==MouseButtons.Right){if(gestureTool==EditorTool.Stylus){using(var g=canvas.CreateGraphics()){pointerDpiFactor=g.DpiX/96f;pointerDiameter=18*pointerDpiFactor+2;}AgePointer();pointerActive=true;((InkCanvas)canvas).PointerHidden=true;PointerAt(e.Location);}else ClearEraserScope();return true;}
             if(e.Button!=MouseButtons.Left)return true;
             inkGestureSize=InkWorldSize();inkError=null;inkPrevious=null;
             if(gestureTool==EditorTool.Eraser&&(eraserTargets&~EraserTargets.Ink)!=0)

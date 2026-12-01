@@ -18,9 +18,9 @@ namespace HexMapEditor
     {
         public static string Root { get { return AppStorage.Current.LibraryRoot; } }
         public static string Hexmaps { get { return AppStorage.Current.MapRoot; } }
-        public static string Presets { get { return Path.Combine(Root, "Terrains", "Presets"); } }
+        public static string Presets { get { return Path.Combine(Root, "Presets"); } }
         public static string Backgrounds { get { return Path.Combine(Root, "Backgrounds"); } }
-        public static string TerrainGraphics { get { return Path.Combine(Root, "Terrains", "Graphics"); } }
+        public static string TerrainGraphics { get { return Path.Combine(Root, "Terrains"); } }
         public static void EnsureDirectories() { EnsureDirectories(Root, Hexmaps); }
         public static void EnsureDirectories(string dataDirectory)
         {
@@ -29,7 +29,7 @@ namespace HexMapEditor
         }
         static void EnsureDirectories(string root, string maps)
         {
-            foreach (string folder in new[] { "Backgrounds", "Terrains", Path.Combine("Terrains", "Presets"), Path.Combine("Terrains", "Graphics"), "Icons", "Objects", Path.Combine("Objects", "States"), Path.Combine("Exports", "Images"), Path.Combine("Exports", "Text") })
+            foreach (string folder in new[] { "Backgrounds", "Terrains", "Presets", Path.Combine("Terrains", "Metadata"), "Icons", "Objects", Path.Combine("Objects", "States"), Path.Combine("Exports", "Images"), Path.Combine("Exports", "Text") })
                 Directory.CreateDirectory(Path.Combine(root, folder));
             Directory.CreateDirectory(maps);
         }
@@ -706,34 +706,43 @@ namespace HexMapEditor
             SetZoomPercent(100);
         }
 
-        PointF ScreenCenter(int col, int row) { var p = Center(col, row); return new PointF(pan.X + p.X * scale, pan.Y + p.Y * scale); }
+        PointF ScreenCenter(int col, int row) { return RenderCenter(col,row,pan,scale); }
+        PointF RenderCenter(int col,int row,PointF origin,float zoom)
+        { var p=Center(col,row);return new PointF(origin.X+p.X*zoom,origin.Y+p.Y*zoom); }
 
         void PaintMap(object sender, PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             e.Graphics.Clear(canvas.BackColor);
             DrawBackground(e.Graphics);
-            var preview=EraserPreview;
-            int margin = (int)(BaseRadius * scale * 2.5f);
+            DrawMapLayers(e.Graphics,canvas.ClientRectangle,e.ClipRectangle,pan,scale,false);
+            DrawBrushPreview(e.Graphics); DrawInk(e.Graphics);
+        }
+
+        void DrawMapLayers(Graphics graphics,Rectangle viewport,Rectangle clip,PointF origin,float zoom,bool export)
+        {
+            var preview=export?null:EraserPreview;
+            bool simpleQuality=lowQuality&&!export;
+            int margin = (int)(BaseRadius * zoom * 2.5f);
             for (int row = 0; row < map.Rows; row++) for (int col = 0; col < map.Columns; col++)
             {
-                var c = ScreenCenter(col, row);
-                if (c.X < -margin || c.Y < -margin || c.X > canvas.Width + margin || c.Y > canvas.Height + margin) continue;
-                if (!e.ClipRectangle.IntersectsWith(Rectangle.Ceiling(new RectangleF(c.X - BaseRadius * scale - 3, c.Y - BaseRadius * scale - 3, 2 * BaseRadius * scale + 6, 2 * BaseRadius * scale + 6)))) continue;
+                var c = RenderCenter(col,row,origin,zoom);
+                if (c.X < -margin || c.Y < -margin || c.X > viewport.Width + margin || c.Y > viewport.Height + margin) continue;
+                if (!clip.IntersectsWith(Rectangle.Ceiling(new RectangleF(c.X - BaseRadius * zoom - 3, c.Y - BaseRadius * zoom - 3, 2 * BaseRadius * zoom + 6, 2 * BaseRadius * zoom + 6)))) continue;
                 int i = row * map.Columns + col;
                 var cell=preview==null?map.Cells[i]:preview.Cell(i);
-                using (var path = HexPath(c, BaseRadius * scale))
+                using (var path = HexPath(c, BaseRadius * zoom))
                 using (var brush = new SolidBrush(ParseColor(hideTerrain ? TerrainColors[0] : cell.Color)))
-                using (var pen = new Pen(i == selected ? ChoiceStyle.ActiveBorder : Color.FromArgb(135, 19, 23, 30), i == selected ? 2.4f : 1.2f))
+                using (var pen = new Pen(!export&&i == selected ? ChoiceStyle.ActiveBorder : Color.FromArgb(135, 19, 23, 30), !export&&i == selected ? 2.4f : 1.2f))
                 {
-                    e.Graphics.FillPath(brush, path);
-                    if(!hideTerrain&&lowQuality){using(var simple=new SolidBrush(RepresentativeColors.Get(cell.Color,cell.Texture,cell.Gradient,map.Orientation=="FlatTop")))e.Graphics.FillPath(simple,path);}
-                    if(!hideTerrain&&!lowQuality&&cell.Gradient!=null)GradientRules.Fill(e.Graphics,path,cell.Gradient);
-                    if (!hideTerrain && !lowQuality && cell.Texture != null)
-                        DrawTerrainTexture(e.Graphics, path, c, BaseRadius * scale, cell.Texture);
-                    if (!hideIcons) DrawCellIcon(e.Graphics, cell, c);
-                    if (map.LabelMode == "InCells") CellLabels.Draw(e.Graphics, Coordinate(i), c, BaseRadius * scale, scale, canvas.ClientRectangle);
-                    if (!(preview==null?CellMasked(i):EraserDrawingMask(i))) e.Graphics.DrawPath(pen, path);
+                    graphics.FillPath(brush, path);
+                    if(!hideTerrain&&simpleQuality){using(var simple=new SolidBrush(RepresentativeColors.Get(cell.Color,cell.Texture,cell.Gradient,map.Orientation=="FlatTop")))graphics.FillPath(simple,path);}
+                    if(!hideTerrain&&!simpleQuality&&cell.Gradient!=null)GradientRules.Fill(graphics,path,cell.Gradient);
+                    if (!hideTerrain && !simpleQuality && cell.Texture != null)
+                        DrawTerrainTexture(graphics, path, c, BaseRadius * zoom, cell.Texture);
+                    if (!hideIcons) DrawCellIcon(graphics, cell, c, zoom);
+                    if (map.LabelMode == "InCells") CellLabels.Draw(graphics, Coordinate(i), c, BaseRadius * zoom, zoom, viewport);
+                    if (!(preview==null?CellMasked(i):EraserDrawingMask(i))) graphics.DrawPath(pen, path);
                 }
             }
             if (map.LabelMode == "Axes" && map.Columns * map.Rows <= 1400)
@@ -741,35 +750,34 @@ namespace HexMapEditor
                 using (var b = new SolidBrush(Color.FromArgb(185, 188, 198, 213))) using (var f = new Font("Segoe UI", 8f))
                 {
                     RectangleF bounds = MapBounds();
-                    float labelsTop = pan.Y + bounds.Top * scale - 20;
-                    float labelsLeft = pan.X + bounds.Left * scale - 24;
-                    for (int c = 0; c < map.Columns; c++) { var p = ScreenCenter(c, 0); string s = Coordinate(c); e.Graphics.DrawString(s.Substring(0, s.Length - 1), f, b, p.X - 16, labelsTop); }
-                    for (int r = 0; r < map.Rows; r++) { var p = ScreenCenter(0, r); e.Graphics.DrawString((r + 1).ToString(), f, b, labelsLeft, p.Y - 8); }
+                    float labelsTop = origin.Y + bounds.Top * zoom - 20;
+                    float labelsLeft = origin.X + bounds.Left * zoom - 24;
+                    for (int c = 0; c < map.Columns; c++) { var p = RenderCenter(c,0,origin,zoom); string s = Coordinate(c); graphics.DrawString(s.Substring(0, s.Length - 1), f, b, p.X - 16, labelsTop); }
+                    for (int r = 0; r < map.Rows; r++) { var p = RenderCenter(0,r,origin,zoom); graphics.DrawString((r + 1).ToString(), f, b, labelsLeft, p.Y - 8); }
                 }
             }
-            if (!hideObjects) DrawObjects(e.Graphics);
-            DrawDarkness(e.Graphics, e.ClipRectangle);
-            DrawFog(e.Graphics, e.ClipRectangle);
-            DrawBrushPreview(e.Graphics); DrawInk(e.Graphics);
+            if (!hideObjects) DrawObjects(graphics,origin,zoom,export);
+            DrawDarkness(graphics,clip,origin,zoom,export);
+            DrawFog(graphics,clip,origin,zoom,export);
         }
 
-        void DrawFog(Graphics graphics, Rectangle clip)
+        void DrawFog(Graphics graphics, Rectangle clip,PointF origin,float zoom,bool export)
         {
             if (previewWithoutFog) return;
-            var preview=EraserPreview;
+            var preview=export?null:EraserPreview;
             for (int i = 0; i < map.Cells.Count; i++)
             {
                 if (!(preview==null?map.Cells[i]:preview.Cell(i)).Fog) continue;
-                var center = ScreenCenter(i % map.Columns, i / map.Columns); float radius = BaseRadius * scale;
+                var center = RenderCenter(i%map.Columns,i/map.Columns,origin,zoom); float radius = BaseRadius * zoom;
                 if (!clip.IntersectsWith(Rectangle.Ceiling(new RectangleF(center.X-radius-3,center.Y-radius-3,2*radius+6,2*radius+6)))) continue;
                 using (var path = HexPath(center, radius))
                 {
                     var fill = map.Cells[i].FogFill;
-                    if(lowQuality){using(var simple=new SolidBrush(RepresentativeColors.Get(fill.Color,fill.Graphic,fill.Gradient,map.Orientation=="FlatTop")))graphics.FillPath(simple,path);}
+                    if(lowQuality&&!export){using(var simple=new SolidBrush(RepresentativeColors.Get(fill.Color,fill.Graphic,fill.Gradient,map.Orientation=="FlatTop")))graphics.FillPath(simple,path);}
                     else if (fill.Graphic != null) DrawTerrainTexture(graphics, path, center, radius, fill.Graphic);
                     else if(fill.Gradient!=null)GradientRules.Fill(graphics,path,fill.Gradient);
                     else using (var brush = new SolidBrush(ColorTranslator.FromHtml(fill.Color))) graphics.FillPath(brush, path);
-                    using (var pen = new Pen(i == selected ? ChoiceStyle.ActiveBorder : Color.FromArgb(135,19,23,30), i == selected ? 2.4f : 1.2f)) graphics.DrawPath(pen,path);
+                    using (var pen = new Pen(!export&&i == selected ? ChoiceStyle.ActiveBorder : Color.FromArgb(135,19,23,30), !export&&i == selected ? 2.4f : 1.2f)) graphics.DrawPath(pen,path);
                 }
             }
         }

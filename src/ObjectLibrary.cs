@@ -75,12 +75,12 @@ namespace HexMapEditor
             }));
         }
         public static string Destination(string directory,string name,string current){var path=LibraryMetadata.Destination(directory,"object-"+PresetFiles.Stem(name),current);if(!Path.GetFileName(path).StartsWith("object-",StringComparison.Ordinal))throw new IOException("Za długa ścieżka obiektu.");return path;}
-        public static List<ObjectTemplate> Load(string directory,out string warning)
+        public static List<ObjectTemplate> Load(string directory,out string warning,bool update=true)
         {
             var errors=new List<string>();
-            var result=LibraryMetadata.Read(directory,"*.json",Read,o=>o.Id,(o,path)=>o.FilePath=path,GraphicLimits.LibraryEntries,errors);
+            var result=LibraryMetadata.Read(directory,"*.json",Read,o=>o.Id,(o,path)=>o.FilePath=path,GraphicLimits.LibraryEntries,errors,update:update);
             string marker=Path.Combine(directory,".starter-objects-v2");
-            if(!File.Exists(marker)){
+            if(update&&!File.Exists(marker)){
                 try
                 {
                     var ids=new HashSet<string>(LibraryMetadata.Files(directory,"*.json").Select(LibraryMetadata.ReadIdentity));

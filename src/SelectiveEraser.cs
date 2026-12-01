@@ -150,10 +150,42 @@ namespace HexMapEditor
 
         bool GuardEraserLayers(MouseButtons button)
         {
-            if(button==MouseButtons.Right)return eraserTargets.HasFlag(EraserTargets.Ink)&&GuardLayer(MapLayer.Ink);
             var targets=new[]{MapLayer.Terrain,MapLayer.Terrain,MapLayer.Terrain,MapLayer.Icons,MapLayer.Objects,MapLayer.Darkness,MapLayer.Fog,MapLayer.Ink};
             for(int i=0;i<targets.Length;i++)if(eraserTargets.HasFlag(EraserFlag(i))&&!GuardLayer(targets[i]))return false;
             return eraserTargets!=0;
+        }
+
+        void ClearEraserScope()
+        {
+            if(eraserTargets==EraserTargets.Ink){ClearInk();return;}
+            try
+            {
+                var action=PrepareFullErase();
+                if(action==null)return;
+                string names=String.Join(", ",EraserNames.Where((name,index)=>eraserTargets.HasFlag(EraserFlag(index))));
+                if(ShowEditorMessage("Wyczyścić w całej mapie: "+names+"?","Gumka",MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                CommitSelectiveErase(action);
+            }
+            catch(Exception error){ShowEditorMessage(error.Message,"Nie można wyczyścić mapy",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+        }
+
+        EditAction PrepareFullErase()
+        {
+            if(eraserTargets==0)return null;
+            var selection=new EraserSelection(map,eraserTargets,0);
+            if((eraserTargets&~(EraserTargets.Objects|EraserTargets.Ink))!=0)
+                selection.Cells.UnionWith(Enumerable.Range(0,map.Cells.Count));
+            if(eraserTargets.HasFlag(EraserTargets.Objects))selection.Objects.UnionWith(
+                map.Objects.Where(obj=>!ObjectListMasked(obj)).Select(obj=>obj.Id));
+            var action=PrepareSelectiveErase(selection);
+            if(eraserTargets.HasFlag(EraserTargets.Ink)&&map.Ink.Count!=0)
+            {
+                action=action??new EditAction{Label="Gumka"};
+                action.BeforeInk=new List<InkStroke>(map.Ink);
+                action.AfterInk=new List<InkStroke>();
+            }
+            return action;
         }
 
         EditAction PrepareSelectiveErase(EraserSelection selection)

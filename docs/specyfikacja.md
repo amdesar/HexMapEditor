@@ -1107,3 +1107,13 @@ Schowek jest źródłem importu grafiki terenu, ikony i obiektu. Źródło przec
 - Instalacja maszynowa proponuje Program Files i chroni zapis plików programu oraz deinstalatora. Zapisywalny katalog można wybrać w trybie bieżącego użytkownika, także na innym dostępnym dysku. Przy świeżej instalacji maszynowej kreator może zaproponować przejście do trybu „Tylko dla mnie” z tą samą ścieżką.
 - Instalacja i deinstalacja w trybie bieżącego użytkownika działają z jego zwykłymi uprawnieniami. Aktualizator wskazuje w tym trybie właściwy Setup i oczekiwaną sumę SHA-256. W trybie maszynowym pozostaje weryfikowane przekazanie do instalatora po decyzji użytkownika.
 - Upgrade zachowuje dotychczasowy tryb, folder programu i dane. Library nadal wybiera się osobno, a nowe mapy z powitania powstają w jej folderze `Hexmaps`. [Raport 0.12.3](raport-0.12.3.md).
+
+## 60. Wersja 0.14.0 — eksport i Library
+
+Menu Plik → Eksportuj zapisuje niezależne kopie Map12, paczki z użytymi grafikami, obrazy PNG/JPEG oraz informacje o heksach w PDF, DOCX i TXT. Eksport nie przepina aktywnego projektu. Paczki ZIP zawierają obrazy pod nazwami kategorii i informację o ich pochodzeniu. Presety, niewykorzystane warianty i pliki metadanych Library nie wchodzą do paczki.
+
+Obraz wykorzystuje bieżącą widoczność warstw i skaluje geometrię mapy w pikselach na średnicę heksa. Domyślna średnica wynosi 32 px. Dostępne kadry obejmują obwiednię mapy, obwiednię „Dopasuj wszystko” lub aktualny kadr płótna. Zestawienie heksów może zawierać dane zasłonięte w edytorze, co jest wskazane przed jego zapisem.
+
+Presety trafiają do `Library/Presets`. Grafiki terenów i ich metadane znajdują się w `Library/Terrains` i `Library/Terrains/Metadata`. Odczyt obsługuje również dotychczasowe ścieżki, gdy starszego wpisu nie da się przenieść po zweryfikowaniu kopii. Raport odwołań czyta oba układy. Filtr importu z otwartych map używa porównania treści i dostępnych parametrów kadru.
+
+Prawy przycisk na płótnie, przy aktywnej Gumce, stosuje jej wybrany zakres do całej mapy. Przy zakresie innym niż sam Rysik operacja wymaga potwierdzenia. Warstwy, kwalifikacja obiektów i historia podlegają zasadom Gumki. [Raport 0.14.0](raport-0.14.0.md).

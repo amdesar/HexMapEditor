@@ -44,7 +44,7 @@ namespace HexMapEditor
         }
         string Catalog(ImportCategory category)
         {
-            return category == ImportCategory.Terrains ? Path.Combine(Root, "Terrains", "Graphics") : Path.Combine(Root, category.ToString());
+            return MapGraphicImport.GraphicCatalogPath(Root, category);
         }
         static string EntryPattern(ImportCategory category)
         {

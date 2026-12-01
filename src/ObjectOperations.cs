@@ -83,7 +83,14 @@ namespace HexMapEditor
         void ResetObjectDocument(){ReleaseInkHandoff();ClearPointerContext();inkCursor=null;InvalidateLight();selectedObjects.Clear();groupSelectionOrder.Clear();selectedGroupId=null;previewWithoutFog=hideTerrain=hideIcons=hideObjects=hideBackground=hideDarkness=hideInk=false;UpdateLayerChecks();objectMaterial=false;noMaterial=false;activeObject=null;objectGesture=null;objectDragBefore=null;selectionPath.Clear();}
         void FitEverything()
         {
-            EndCanvasGesture(true);RectangleF bounds=MapBounds();if(!hideObjects)foreach(var o in map.Objects)bounds=RectangleF.Union(bounds,ObjectBounds(o));if(!hideInk)foreach(var stroke in map.Ink)bounds=RectangleF.Union(bounds,InkGeometry.Bounds(stroke));FitBounds(bounds);UpdateUI();
+            EndCanvasGesture(true);FitBounds(EverythingBounds());UpdateUI();
+        }
+        RectangleF EverythingBounds()
+        {
+            RectangleF bounds=MapBounds();
+            if(!hideObjects)foreach(var obj in map.Objects)bounds=RectangleF.Union(bounds,ObjectBounds(obj));
+            if(!hideInk)foreach(var stroke in map.Ink)bounds=RectangleF.Union(bounds,InkGeometry.Bounds(stroke));
+            return bounds;
         }
         RectangleF ObjectBounds(MapObject o){return ObjectGeometry.Bounds(GroupRules.Effective(map,o),map.IconAssets.First(a=>a.Id==o.AssetId));}
         void FitWorldBounds(RectangleF bounds,bool accountRight)

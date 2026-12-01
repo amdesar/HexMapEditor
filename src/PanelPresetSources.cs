@@ -128,7 +128,7 @@ namespace HexMapEditor
                 .Concat(libraryPresets.Select(p=>p.Name)).ToList();
             try
             {
-                if(Directory.Exists(directory))foreach(var path in Directory.EnumerateFiles(directory,"*.json"))
+                if(Directory.Exists(directory))foreach(var path in LibraryLayout.PresetFiles(directory))
                 {
                     try{names.Add(PresetCatalog.ReadIdentity(path).Name);}
                     catch(Exception error)

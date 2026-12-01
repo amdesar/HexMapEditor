@@ -72,7 +72,13 @@ namespace HexMapEditor
         void ReadCategory(ImportCategory category)
         {
             string directory=MapGraphicImport.GraphicCatalogPath(Root,category);
-            if(category==ImportCategory.Terrains&&!OrdinaryDirectory(Path.GetDirectoryName(directory)))return;
+            if(!OrdinaryDirectory(directory))return;
+            var legacy=category==ImportCategory.Terrains?LibraryLayout.LegacyTerrainGraphics(directory):null;
+            if(legacy!=null)ReadCatalog(category,legacy);
+            ReadCatalog(category,directory);
+        }
+        void ReadCatalog(ImportCategory category,string directory)
+        {
             if(!OrdinaryDirectory(directory))return;
             foreach(var path in Files(directory,"*").Where(path=>LibraryImageStore.IsOriginalName(Path.GetFileName(path))))AddOriginal(path);
             bool terrain=category==ImportCategory.Terrains,background=category==ImportCategory.Backgrounds;
@@ -109,7 +115,12 @@ namespace HexMapEditor
                 else
                 {
                     target=LibraryImageStore.LegacyOriginals(LibraryImageStore.Sources(directory),id).FirstOrDefault(OriginalPaths.Contains);
-                    if(target==null&&(terrain||background))target=Path.Combine(directory,"Sources",id+".json");
+                    if(target==null&&(terrain||background))
+                    {
+                        target=Path.Combine(directory,"Sources",id+".json");
+                        string legacy=terrain?LibraryLayout.LegacyTerrainGraphics(directory):null;
+                        if(!OriginalPaths.Contains(target)&&legacy!=null)target=Path.Combine(legacy,"Sources",id+".json");
+                    }
                 }
                 if(target==null||!OriginalPaths.Contains(target))throw new IOException("Nie znaleziono źródła wskazanego przez wpis.");
                 int count;References.TryGetValue(target,out count);References[target]=count+1;
@@ -121,7 +132,7 @@ namespace HexMapEditor
         internal string Text()
         {
             var lines=new List<string>{"Sprawdzona Library — "+Root,
-                "Zakres: Tereny/Grafiki, Ikony, Obiekty i Tła, ich foldery Metadata oraz starsze magazyny Sources.",
+                "Zakres: Terrains, Icons, Objects i Backgrounds, ich foldery Metadata oraz starszy układ Terrains/Graphics i Sources.",
                 "Odczyt odwołań katalogu. Poza zakresem są mapy, pliki presetów, Import i kopie innych bibliotek.",
                 "Oryginały z odwołaniem: "+References.Count+". Bez odnalezionego odwołania: "+WithoutReference.Count()+". Niepewne: "+Uncertain.Count()+".",""};
             if(Warnings.Count>0){lines.Add("Ostrzeżenia — skan może być niepełny");lines.AddRange(Warnings.OrderBy(value=>value));lines.Add("");}

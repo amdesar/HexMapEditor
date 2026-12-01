@@ -33,18 +33,18 @@ namespace HexMapEditor
         bool EffectiveDarkness(int index){return map.Cells[index].Darkness&&!LitCells().Contains(index);}
         bool CellMasked(int index){return index>=0&&((!previewWithoutFog&&map.Cells[index].Fog)||(!hideDarkness&&EffectiveDarkness(index)));}
         double MaskVisible(RectangleF bounds){return FogVisibility.VisibleFraction(map,bounds,CellMasked);}
-        void DrawDarkness(Graphics g,Rectangle clip)
+        void DrawDarkness(Graphics g,Rectangle clip,PointF origin,float zoom,bool export)
         {
             if(hideDarkness)return;
             for(int i=0;i<map.Cells.Count;i++)
             {
-                if(!EraserDrawingDark(i))continue;
-                var center=ScreenCenter(i%map.Columns,i/map.Columns);float radius=BaseRadius*scale;
+                if(!(export?EffectiveDarkness(i):EraserDrawingDark(i)))continue;
+                var center=RenderCenter(i%map.Columns,i/map.Columns,origin,zoom);float radius=BaseRadius*zoom;
                 if(!clip.IntersectsWith(Rectangle.Ceiling(new RectangleF(center.X-radius-3,center.Y-radius-3,2*radius+6,2*radius+6))))continue;
                 using(var path=HexPath(center,radius))
                 {
                     var fill=map.Cells[i].DarkFill;
-                    if(lowQuality){using(var simple=new SolidBrush(RepresentativeColors.Get(fill.Color,fill.Graphic,fill.Gradient,map.Orientation=="FlatTop")))g.FillPath(simple,path);}
+                    if(lowQuality&&!export){using(var simple=new SolidBrush(RepresentativeColors.Get(fill.Color,fill.Graphic,fill.Gradient,map.Orientation=="FlatTop")))g.FillPath(simple,path);}
                     else if(fill.Graphic!=null)DrawTerrainTexture(g,path,center,radius,fill.Graphic);
                     else if(fill.Gradient!=null)GradientRules.Fill(g,path,fill.Gradient);
                     else using(var b=new SolidBrush(ColorTranslator.FromHtml(fill.Color)))g.FillPath(b,path);

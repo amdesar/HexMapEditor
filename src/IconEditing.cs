@@ -158,10 +158,10 @@ namespace HexMapEditor
             }
             PaintStampAt(mouse); previousStrokePoint = point;
         }
-        void DrawCellIcon(Graphics graphics, CellData cell, PointF center)
+        void DrawCellIcon(Graphics graphics, CellData cell, PointF center,float zoom)
         {
             if (cell.IconId == null) return; var asset = map.IconAssets.First(a => a.Id == cell.IconId); var image = AssetBitmap(asset, false);
-            float box = BaseRadius * scale * 1.20f, ratio = Math.Min(box / image.Width, box / image.Height); float width = image.Width * ratio, height = image.Height * ratio;
+            float box = BaseRadius * zoom * 1.20f, ratio = Math.Min(box / image.Width, box / image.Height); float width = image.Width * ratio, height = image.Height * ratio;
             graphics.DrawImage(image, center.X - width / 2, center.Y - height / 2, width, height);
         }
         void DrawBrushPreview(Graphics graphics)

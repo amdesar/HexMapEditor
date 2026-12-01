@@ -53,20 +53,30 @@ namespace HexMapEditor
         }
 
         internal static List<T> Read<T>(string catalog, string pattern, Func<string,T> read, Func<T,string> identity,
-            Action<T,string> relocated, int limit, List<string> errors, Action<List<T>,T> validate = null)
+            Action<T,string> relocated, int limit, List<string> errors, Action<List<T>,T> validate = null, bool update = true)
         {
             catalog = Path.GetFullPath(catalog);
-            Directory.CreateDirectory(catalog);
+            if (!update)
+            {
+                try
+                {
+                    if((File.GetAttributes(catalog)&FileAttributes.Directory)==0)
+                        throw new IOException("Ścieżka katalogu biblioteki jest zajęta przez plik.");
+                }
+                catch(FileNotFoundException){return new List<T>();}
+                catch(DirectoryNotFoundException){return new List<T>();}
+            }
+            if (update) Directory.CreateDirectory(catalog);
             LibraryImageStore.CheckCatalog(catalog);
             bool organize;
-            lock (organized) organize = organized.Add(catalog);
+            lock (organized) organize = update && organized.Add(catalog);
             string metadata = null;
-            try { metadata = EnsureFolder(catalog); }
+            try { if (update) metadata = EnsureFolder(catalog); }
             catch (IOException error) { errors.Add(Folder + ": " + error.Message); }
             catch (UnauthorizedAccessException error) { errors.Add(Folder + ": " + error.Message); }
             var result = new List<T>();
             var ids = new HashSet<string>();
-            foreach (var path in Files(catalog, pattern, metadata == null ? null : errors))
+            foreach (var path in Files(catalog, pattern, errors))
             {
                 try
                 {

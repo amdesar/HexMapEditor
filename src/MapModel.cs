@@ -70,15 +70,22 @@ namespace HexMapEditor
         }
         public static List<TerrainPreset> Load(string directory, out string warning)
         {
+            directory = Path.GetFullPath(directory);
             var result = new List<TerrainPreset> { Default() }; var errors = new List<string>();
             Directory.CreateDirectory(directory);
-            foreach (var file in Directory.GetFiles(directory, "*.json", SearchOption.TopDirectoryOnly).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+            foreach (var file in LibraryLayout.PresetFiles(directory))
             {
                 try
                 {
                     var preset = ReadFile(file);
                     if (preset.Id == DefaultId) { errors.Add(Path.GetFileName(file) + ": plik nie zastępuje chronionego wzorca Domyślny; dane pliku pozostawiono bez zmian."); continue; }
-                    int at = result.FindIndex(p => p.Id == preset.Id); if (at >= 0) { errors.Add(Path.GetFileName(file) + ": powtórzony identyfikator presetu."); continue; }
+                    var existing = result.FirstOrDefault(p => p.Id == preset.Id);
+                    if (existing != null && !existing.DiskBytes.SequenceEqual(preset.DiskBytes))
+                    { errors.Add(file + ": powtórzony identyfikator presetu."); continue; }
+                    if (!String.Equals(Path.GetDirectoryName(file),directory,StringComparison.OrdinalIgnoreCase))
+                        try { LibraryLayout.MovePreset(directory,preset); }
+                        catch (Exception error) { errors.Add(file+": zachowano starszą ścieżkę. "+error.Message); }
+                    if (existing != null) continue;
                     result.Add(preset);
                 }
                 catch (Exception ex) { errors.Add(Path.GetFileName(file) + ": " + ex.Message); }
@@ -103,7 +110,7 @@ namespace HexMapEditor
         public static string FindFile(string directory, string id)
         {
             if (id == DefaultId) throw new InvalidDataException("Chroniony wzorzec nie ma pliku użytkownika.");
-            var files = Directory.GetFiles(directory, "*.json", SearchOption.TopDirectoryOnly).Where(f => ReadFile(f).Id == id).ToArray();
+            var files = LibraryLayout.PresetFiles(directory).Where(f => ReadFile(f).Id == id).ToArray();
             if (files.Length != 1) throw new InvalidDataException("Nie można jednoznacznie wskazać pliku presetu. Uruchom program ponownie i sprawdź komunikaty biblioteki.");
             return files[0];
         }
@@ -139,7 +146,7 @@ namespace HexMapEditor
             if (preset.Id == DefaultId) throw new InvalidDataException("Domyślny jest chronionym wzorcem. Zapisz roboczą paletę jako nowy preset.");
             Directory.CreateDirectory(directory);
             var records = new List<KeyValuePair<string, CatalogIdentity>>();
-            foreach (string file in Directory.GetFiles(directory, "*.json"))
+            foreach (string file in LibraryLayout.PresetFiles(directory))
             {
                 var identity = ReadIdentity(file); records.Add(new KeyValuePair<string, CatalogIdentity>(file, identity));
             }

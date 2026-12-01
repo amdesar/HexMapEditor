@@ -30,7 +30,7 @@ namespace HexMapEditor
             MainMenuStrip=mainMenu;shellToolbar.Controls.Add(mainMenu);
             mainMenu.MenuActivate+=(s,e)=>{commandFocus=commandTarget??FocusedEditorControl();UpdateCommandState();};
             var file=Category("&Plik");AddCommand(file,"Nowa…",EditorCommand.New);AddCommand(file,"Otwórz…",EditorCommand.Open);recentMenu=new ToolStripMenuItem("Ostatnie projekty");file.DropDownItems.Add(recentMenu);file.DropDownOpening+=(s,e)=>RefreshRecentMenu();
-            Sep(file);AddCommand(file,"Zapisz",EditorCommand.Save,"Ctrl+S");AddCommand(file,"Zapisz jako…",EditorCommand.SaveAs,"Ctrl+Shift+S");AddCommand(file,"Importuj grafiki z otwartych map…",EditorCommand.ImportMapGraphics);Sep(file);AddCommand(file,"Zakończ",EditorCommand.Exit,"Alt+F4");
+            Sep(file);AddCommand(file,"Zapisz",EditorCommand.Save,"Ctrl+S");AddCommand(file,"Zapisz jako…",EditorCommand.SaveAs,"Ctrl+Shift+S");AddCommand(file,"Importuj grafiki z otwartych map…",EditorCommand.ImportMapGraphics);AddExportMenu(file);Sep(file);AddCommand(file,"Zakończ",EditorCommand.Exit,"Alt+F4");
             var edit=Category("&Edycja");AddCommand(edit,"Cofnij",EditorCommand.Undo,"Ctrl+Z");AddCommand(edit,"Ponów",EditorCommand.Redo,"Ctrl+Y");Sep(edit);var rename=AddCommand(edit,"Zmień nazwę pliku…",EditorCommand.Rename);rename.ToolTipText="Dostępne po pierwszym zapisie mapy. Zmienia nazwę pliku, bez zapisu niezapisanych zmian.";
             mapMenu=Category("&Mapa");AddCommand(mapMenu,"Rozmiar mapy…",EditorCommand.Resize);var orientation=new ToolStripMenuItem("Orientacja");mapMenu.DropDownItems.Add(orientation);pointyMenu=new ToolStripMenuItem("Pointy Top",null,(s,e)=>ChangeOrientation("PointyTop"));flatMenu=new ToolStripMenuItem("Flat Top",null,(s,e)=>ChangeOrientation("FlatTop"));orientation.DropDownItems.AddRange(new ToolStripItem[]{pointyMenu,flatMenu});AddCommand(mapMenu,"Tło mapy…",EditorCommand.Background);
             var view= viewMenu=Category("&Widok");var layers=new ToolStripMenuItem("Warstwy");view.DropDownItems.Add(layers);layerItems=FillLayerMenu(layers.DropDown);
@@ -110,6 +110,7 @@ namespace HexMapEditor
         {
             if(mainMenu==null)return;bool busy=IsAutoSaving(activeDocument)||InkCommitBusy;
             bool documentReady=HasDocuments&&!busy;
+            exportMenu.Enabled=documentReady;
             foreach(var pair in commandMenus)pair.Value.Enabled=NeedsDocument(pair.Key)?documentReady:!busy||pair.Key==EditorCommand.Exit;
             commandMenus[EditorCommand.Rename].Enabled=!busy&&!String.IsNullOrEmpty(currentPath);
             Control focus=commandFocus??commandTarget??FocusedEditorControl();var text=focus as TextBoxBase;bool textContext=text!=null;
