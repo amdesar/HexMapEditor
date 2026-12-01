@@ -7,7 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 namespace HexMapEditor
 {
-    internal enum EditorCommand {New,Open,Save,SaveAs,Exit,Undo,Redo,Rename,Resize,Background,FitMap,FitAll,Quality,About}
+    internal enum EditorCommand {New,Open,Save,SaveAs,Exit,Undo,Redo,Rename,Resize,Background,FitMap,FitAll,Quality,About,ImportMapGraphics}
     public sealed partial class MainWindow
     {
         MenuStrip mainMenu;ToolStrip quickStrip;ContextMenuStrip zoomPopup; readonly Button zoomArrow=new Button();
@@ -30,7 +30,7 @@ namespace HexMapEditor
             MainMenuStrip=mainMenu;shellToolbar.Controls.Add(mainMenu);
             mainMenu.MenuActivate+=(s,e)=>{commandFocus=commandTarget??FocusedEditorControl();UpdateCommandState();};
             var file=Category("&Plik");AddCommand(file,"Nowa…",EditorCommand.New);AddCommand(file,"Otwórz…",EditorCommand.Open);recentMenu=new ToolStripMenuItem("Ostatnie projekty");file.DropDownItems.Add(recentMenu);file.DropDownOpening+=(s,e)=>RefreshRecentMenu();
-            Sep(file);AddCommand(file,"Zapisz",EditorCommand.Save,"Ctrl+S");AddCommand(file,"Zapisz jako…",EditorCommand.SaveAs,"Ctrl+Shift+S");Sep(file);AddCommand(file,"Zakończ",EditorCommand.Exit,"Alt+F4");
+            Sep(file);AddCommand(file,"Zapisz",EditorCommand.Save,"Ctrl+S");AddCommand(file,"Zapisz jako…",EditorCommand.SaveAs,"Ctrl+Shift+S");AddCommand(file,"Importuj grafiki z otwartych map…",EditorCommand.ImportMapGraphics);Sep(file);AddCommand(file,"Zakończ",EditorCommand.Exit,"Alt+F4");
             var edit=Category("&Edycja");AddCommand(edit,"Cofnij",EditorCommand.Undo,"Ctrl+Z");AddCommand(edit,"Ponów",EditorCommand.Redo,"Ctrl+Y");Sep(edit);var rename=AddCommand(edit,"Zmień nazwę pliku…",EditorCommand.Rename);rename.ToolTipText="Dostępne po pierwszym zapisie mapy. Zmienia nazwę pliku, bez zapisu niezapisanych zmian.";
             mapMenu=Category("&Mapa");AddCommand(mapMenu,"Rozmiar mapy…",EditorCommand.Resize);var orientation=new ToolStripMenuItem("Orientacja");mapMenu.DropDownItems.Add(orientation);pointyMenu=new ToolStripMenuItem("Pointy Top",null,(s,e)=>ChangeOrientation("PointyTop"));flatMenu=new ToolStripMenuItem("Flat Top",null,(s,e)=>ChangeOrientation("FlatTop"));orientation.DropDownItems.AddRange(new ToolStripItem[]{pointyMenu,flatMenu});AddCommand(mapMenu,"Tło mapy…",EditorCommand.Background);
             var view= viewMenu=Category("&Widok");var layers=new ToolStripMenuItem("Warstwy");view.DropDownItems.Add(layers);layerItems=FillLayerMenu(layers.DropDown);
@@ -42,6 +42,7 @@ namespace HexMapEditor
             library.DropDownItems.Add(new ToolStripMenuItem("Otwórz folder importu",null,(s,e)=>OpenImportFolder()));
             library.DropDownItems.Add(new ToolStripMenuItem("Przejrzyj kolejkę importu…",null,(s,e)=>OpenImportQueue()));Sep(library);
             foreach(var folder in LibraryFolders()){string relative=folder.Value;library.DropDownItems.Add(new ToolStripMenuItem(folder.Key,null,(s,e)=>OpenLibraryFolder(relative)));}
+            Sep(library);library.DropDownItems.Add(new ToolStripMenuItem("Raport odwołań do oryginałów…",null,(s,e)=>ShowLibrarySourceAudit()));
             var help=Category("&Pomoc");help.DropDownItems.Add(new ToolStripMenuItem("Sprawdź aktualizacje",null,(s,e)=>{if(UpdateRequested!=null)UpdateRequested();}));AddCommand(help,"O programie…",EditorCommand.About);
             foreach(ToolStripMenuItem category in mainMenu.Items){category.DropDownOpening+=(s,e)=>UpdateCommandState();StyleMenus(category);}
             quickStrip=new ToolStrip{Dock=DockStyle.None,AutoSize=false,Height=36,GripStyle=ToolStripGripStyle.Hidden,CanOverflow=true,LayoutStyle=ToolStripLayoutStyle.HorizontalStackWithOverflow,BackColor=shellToolbar.BackColor,ForeColor=Color.WhiteSmoke,Renderer=new FitButtonRenderer(),Padding=new Padding(4,1,4,1)};shellToolbar.Controls.Add(quickStrip);
@@ -92,7 +93,7 @@ namespace HexMapEditor
         {
             if(!HasDocuments&&NeedsDocument(command))return;
             if(command!=EditorCommand.Exit&&BlockInkCommit())return;CommandExecutions[command]=CommandExecutions.ContainsKey(command)?CommandExecutions[command]+1:1;
-            switch(command){case EditorCommand.New:NewProject();break;case EditorCommand.Open:OpenProject();break;case EditorCommand.Save:SaveProject();break;case EditorCommand.SaveAs:SaveAsProject();break;case EditorCommand.Exit:Close();break;case EditorCommand.Undo:CommandHistory(false);break;case EditorCommand.Redo:CommandHistory(true);break;case EditorCommand.Rename:RenameProject();break;case EditorCommand.Resize:ResizeProject();break;case EditorCommand.Background:EditBackground();break;case EditorCommand.FitMap:EndCanvasGesture(true);FitMap();break;case EditorCommand.FitAll:EndCanvasGesture(true);FitEverything();break;case EditorCommand.Quality:SetLowQuality(!lowQuality);break;case EditorCommand.About:ShowAbout();break;}commandFocus=null;
+            switch(command){case EditorCommand.New:NewProject();break;case EditorCommand.Open:OpenProject();break;case EditorCommand.Save:SaveProject();break;case EditorCommand.SaveAs:SaveAsProject();break;case EditorCommand.Exit:Close();break;case EditorCommand.Undo:CommandHistory(false);break;case EditorCommand.Redo:CommandHistory(true);break;case EditorCommand.Rename:RenameProject();break;case EditorCommand.Resize:ResizeProject();break;case EditorCommand.Background:EditBackground();break;case EditorCommand.FitMap:EndCanvasGesture(true);FitMap();break;case EditorCommand.FitAll:EndCanvasGesture(true);FitEverything();break;case EditorCommand.Quality:SetLowQuality(!lowQuality);break;case EditorCommand.About:ShowAbout();break;case EditorCommand.ImportMapGraphics:ImportOpenMapGraphics();break;}commandFocus=null;
         }
         void RefreshRecentMenu()
         {

@@ -94,7 +94,7 @@ namespace HexMapEditor
             TextRenderer.DrawText(graphics,text,files.Font,Rectangle.Inflate(bounds,-6,0),files.ForeColor,
                 TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
-        static string CategoryName(ImportCategory category)
+        internal static string CategoryName(ImportCategory category)
         {
             switch (category) {
                 case ImportCategory.Backgrounds: return "Tła";

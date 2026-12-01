@@ -713,6 +713,7 @@ namespace HexMapEditor
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             e.Graphics.Clear(canvas.BackColor);
             DrawBackground(e.Graphics);
+            var preview=EraserPreview;
             int margin = (int)(BaseRadius * scale * 2.5f);
             for (int row = 0; row < map.Rows; row++) for (int col = 0; col < map.Columns; col++)
             {
@@ -720,18 +721,19 @@ namespace HexMapEditor
                 if (c.X < -margin || c.Y < -margin || c.X > canvas.Width + margin || c.Y > canvas.Height + margin) continue;
                 if (!e.ClipRectangle.IntersectsWith(Rectangle.Ceiling(new RectangleF(c.X - BaseRadius * scale - 3, c.Y - BaseRadius * scale - 3, 2 * BaseRadius * scale + 6, 2 * BaseRadius * scale + 6)))) continue;
                 int i = row * map.Columns + col;
+                var cell=preview==null?map.Cells[i]:preview.Cell(i);
                 using (var path = HexPath(c, BaseRadius * scale))
-                using (var brush = new SolidBrush(ParseColor(hideTerrain ? TerrainColors[0] : map.Cells[i].Color)))
+                using (var brush = new SolidBrush(ParseColor(hideTerrain ? TerrainColors[0] : cell.Color)))
                 using (var pen = new Pen(i == selected ? ChoiceStyle.ActiveBorder : Color.FromArgb(135, 19, 23, 30), i == selected ? 2.4f : 1.2f))
                 {
                     e.Graphics.FillPath(brush, path);
-                    if(!hideTerrain&&lowQuality){using(var simple=new SolidBrush(RepresentativeColors.Get(map.Cells[i].Color,map.Cells[i].Texture,map.Cells[i].Gradient,map.Orientation=="FlatTop")))e.Graphics.FillPath(simple,path);}
-                    if(!hideTerrain&&!lowQuality&&map.Cells[i].Gradient!=null)GradientRules.Fill(e.Graphics,path,map.Cells[i].Gradient);
-                    if (!hideTerrain && !lowQuality && map.Cells[i].Texture != null)
-                        DrawTerrainTexture(e.Graphics, path, c, BaseRadius * scale, map.Cells[i].Texture);
-                    if (!hideIcons) DrawCellIcon(e.Graphics, map.Cells[i], c);
+                    if(!hideTerrain&&lowQuality){using(var simple=new SolidBrush(RepresentativeColors.Get(cell.Color,cell.Texture,cell.Gradient,map.Orientation=="FlatTop")))e.Graphics.FillPath(simple,path);}
+                    if(!hideTerrain&&!lowQuality&&cell.Gradient!=null)GradientRules.Fill(e.Graphics,path,cell.Gradient);
+                    if (!hideTerrain && !lowQuality && cell.Texture != null)
+                        DrawTerrainTexture(e.Graphics, path, c, BaseRadius * scale, cell.Texture);
+                    if (!hideIcons) DrawCellIcon(e.Graphics, cell, c);
                     if (map.LabelMode == "InCells") CellLabels.Draw(e.Graphics, Coordinate(i), c, BaseRadius * scale, scale, canvas.ClientRectangle);
-                    if (!CellMasked(i)) e.Graphics.DrawPath(pen, path);
+                    if (!(preview==null?CellMasked(i):EraserDrawingMask(i))) e.Graphics.DrawPath(pen, path);
                 }
             }
             if (map.LabelMode == "Axes" && map.Columns * map.Rows <= 1400)
@@ -754,9 +756,10 @@ namespace HexMapEditor
         void DrawFog(Graphics graphics, Rectangle clip)
         {
             if (previewWithoutFog) return;
+            var preview=EraserPreview;
             for (int i = 0; i < map.Cells.Count; i++)
             {
-                if (!map.Cells[i].Fog) continue;
+                if (!(preview==null?map.Cells[i]:preview.Cell(i)).Fog) continue;
                 var center = ScreenCenter(i % map.Columns, i / map.Columns); float radius = BaseRadius * scale;
                 if (!clip.IntersectsWith(Rectangle.Ceiling(new RectangleF(center.X-radius-3,center.Y-radius-3,2*radius+6,2*radius+6)))) continue;
                 using (var path = HexPath(center, radius))

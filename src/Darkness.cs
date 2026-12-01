@@ -9,11 +9,12 @@ namespace HexMapEditor
     internal static class LightGeometry
     {
         static Point Axial(MapData m,int c,int r){return m.Orientation=="PointyTop"?new Point(c-(r+m.RowParity-((r+m.RowParity)&1))/2,r):new Point(c,r-(c+m.ColumnParity-((c+m.ColumnParity)&1))/2);}
-        internal static HashSet<int> Coverage(MapData map)
+        internal static HashSet<int> Coverage(MapData map,HashSet<string> excluded=null)
         {
             var result=new HashSet<int>();
             foreach(var item in map.Objects)
             {
+                if(excluded!=null&&excluded.Contains(item.Id))continue;
                 var obj=GroupRules.Effective(map,item);if(!obj.LightEnabled)continue;
                 var seed=ObjectGeometry.Nearest(map,new PointF(obj.X,obj.Y));var a=Axial(map,seed.X,seed.Y);int radius=obj.LightRadius,extent=radius*2+2;
                 // Only existing cells are visited, even for sources outside the map.
@@ -37,7 +38,7 @@ namespace HexMapEditor
             if(hideDarkness)return;
             for(int i=0;i<map.Cells.Count;i++)
             {
-                if(!EffectiveDarkness(i))continue;
+                if(!EraserDrawingDark(i))continue;
                 var center=ScreenCenter(i%map.Columns,i/map.Columns);float radius=BaseRadius*scale;
                 if(!clip.IntersectsWith(Rectangle.Ceiling(new RectangleF(center.X-radius-3,center.Y-radius-3,2*radius+6,2*radius+6))))continue;
                 using(var path=HexPath(center,radius))
@@ -54,7 +55,7 @@ namespace HexMapEditor
         void AttachDarkAppearanceMenu()
         {
             foreach(var tool in new[]{EditorTool.DarkBrush,EditorTool.DarkBucket})
-            {var menu=new ContextMenuStrip{BackColor=BackColor,ForeColor=ForeColor};menu.Items.Add("Wygląd ograniczenia widoczności…",null,(s,e)=>EditDarkAppearance());var button=toolButtons[tool];button.ContextMenuStrip=menu;button.Disposed+=(s,e)=>menu.Dispose();tips.SetToolTip(button,button.AccessibleName+". Klik/przeciągnięcie: nakłada lub usuwa bazowe ograniczenie widoczności, tryb z pierwszego pola. PPM przycisku: wygląd.");}
+                AttachAppearanceMenu(tool,"Wygląd ograniczenia widoczności…",EditDarkAppearance,"Klik/przeciągnięcie: nakłada lub usuwa bazowe ograniczenie widoczności, tryb z pierwszego pola. PPM przycisku: wygląd.");
         }
         void EditDarkAppearance()
         {

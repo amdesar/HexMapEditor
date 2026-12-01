@@ -22,9 +22,9 @@ namespace HexMapEditor
         PointF World(Point p){return new PointF((p.X-pan.X)/scale,(p.Y-pan.Y)/scale);}
         PointF Screen(PointF p){return new PointF(pan.X+p.X*scale,pan.Y+p.Y*scale);}
         bool HiddenPoint(PointF world){int at=ObjectGeometry.Hit(map,world);return CellMasked(at);}
-        Region VisibleObjectRegion(bool real=false)
+        Region VisibleObjectRegion(bool real=false,bool preview=false)
         {
-            var region=new Region();for(int i=0;i<map.Cells.Count;i++)if(real?(map.Cells[i].Fog||EffectiveDarkness(i)):CellMasked(i))using(var path=ObjectGeometry.Hex(map,BrushGeometry.Center(map,i%map.Columns,i/map.Columns),28.03f))region.Exclude(path);return region;
+            var region=new Region();for(int i=0;i<map.Cells.Count;i++)if(real?(map.Cells[i].Fog||EffectiveDarkness(i)):preview?EraserDrawingMask(i):CellMasked(i))using(var path=ObjectGeometry.Hex(map,BrushGeometry.Center(map,i%map.Columns,i/map.Columns),28.03f))region.Exclude(path);return region;
         }
         bool ObjectVisible(MapObject o)
         {if(hideObjects)return false;using(var region=VisibleObjectRegion()){region.Intersect(ObjectBounds(o));using(var matrix=new Matrix())return region.GetRegionScans(matrix).Any(r=>r.Width>.001f&&r.Height>.001f);}}
@@ -48,12 +48,14 @@ namespace HexMapEditor
         void DrawObjects(Graphics g)
         {
             var state=g.Save();g.TranslateTransform(pan.X,pan.Y);g.ScaleTransform(scale,scale);
-            using(var visible=VisibleObjectRegion()){
+            var preview=EraserPreview;
+            using(var visible=VisibleObjectRegion(preview:preview!=null)){
                 var frames = map.Groups.Where(group => group.FrameEnabled)
                     .SelectMany(group => group.Members.Select(id => new { Id = id, group.FrameColor }))
                     .ToDictionary(entry => entry.Id, entry => entry.FrameColor);
                 foreach (var obj in map.Objects)
                 {
+                    if(preview!=null&&preview.Objects.Contains(obj.Id))continue;
                     var bounds = ObjectBounds(obj);
                     g.DrawImage(AssetBitmap(map.IconAssets.First(a => a.Id == obj.AssetId), false), bounds);
                     var decorationState = g.Save(); g.SetClip(visible,CombineMode.Intersect);

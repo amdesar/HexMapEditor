@@ -15,6 +15,7 @@ namespace HexMapEditor
             internal long Revision;
             internal InkEraseGesture Preview;
             internal EditAction Selective;
+            internal EraserSelection LayerPreview;
             internal CancellationTokenSource Cancellation=new CancellationTokenSource();
             internal Stopwatch Clock=Stopwatch.StartNew();
         }
@@ -41,11 +42,11 @@ namespace HexMapEditor
             if(inkProcessingLabel!=null)inkProcessingLabel.Text="Anulowanie… Wynik nie zostanie zastosowany.";
             statusLabel.Text="Anulowanie wymazywania…";
         }
-        void StartInkCommit(List<InkStroke> before,InkEraseGesture gesture,EditAction selective)
+        void StartInkCommit(List<InkStroke> before,InkEraseGesture gesture,EditAction selective,EraserSelection preview)
         {
             if(pendingInk!=null)throw new InvalidOperationException("Poprzednia operacja gumki nie została zakończona.");
             ReleaseInkHandoff();LastInkCommitTiming=null;var watch=Stopwatch.StartNew();
-            var job=new PendingInkCommit{Document=map,Expected=map.Ink,Before=before,Revision=documentRevision,Preview=gesture,Selective=selective};pendingInk=job;inkJobCount++;
+            var job=new PendingInkCommit{Document=map,Expected=map.Ink,Before=before,Revision=documentRevision,Preview=gesture,Selective=selective,LayerPreview=preview};pendingInk=job;inkJobCount++;
             var work=gesture.Capture(before);
             var retained=new HashSet<InkStroke>(before);
             foreach(var a in undo){if(a.BeforeInk!=null)retained.UnionWith(a.BeforeInk);if(a.AfterInk!=null)retained.UnionWith(a.AfterInk);}
@@ -84,6 +85,7 @@ namespace HexMapEditor
             var watch=Stopwatch.StartNew();bool current=ReferenceEquals(map,job.Document)&&ReferenceEquals(map.Ink,job.Expected)&&documentRevision==job.Revision;
             bool cancelled=job.Cancellation.IsCancellationRequested;
             inkProgressDelay.Stop();
+            job.LayerPreview=null;
             if(current&&!cancelled&&error==null&&result.HasChange)
             {
                 var after=new List<InkStroke>();
@@ -116,6 +118,7 @@ namespace HexMapEditor
             }
             if(ObserveInkHandoff!=null)ObserveInkHandoff();
             pendingInk=null;job.Cancellation.Dispose();if(inkProcessing!=null&&inkProcessing.Visible)inkProcessing.Hide();
+            RefreshEraserDetails();
             UpdateCommandState();
             if(result!=null){result.Timing.ApplyUI=watch.Elapsed.TotalMilliseconds;LastInkCommitTiming=result.Timing;}
             statusLabel.Text=cancelled?"Wymazywanie anulowane — mapa bez zmian.":!current?"Stan dokumentu zmienił się — spóźniony wynik gumki odrzucono.":error!=null?"Nie można wymazać: "+error.Message:"Wymazywanie zakończone.";

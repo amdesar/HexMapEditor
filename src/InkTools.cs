@@ -62,7 +62,7 @@ namespace HexMapEditor
             {
                 if(gestureTool==EditorTool.Eraser)
                 {
-                    if(eraserSelection!=null)eraserSelection.Add(p);
+                    if(eraserSelection!=null){eraserSelection.Add(p,obj=>!ObjectListMasked(obj));RefreshEraserDetails();}
                     if(eraseGesture!=null)eraseGesture.Add(inkPrevious??p,p);
                 }
                 else
@@ -74,7 +74,7 @@ namespace HexMapEditor
                 }
                 inkPrevious=p;canvas.Invalidate();
             }
-            catch(Exception ex){inkError=ex.Message;if(inkBefore!=null)map.Ink=new List<InkStroke>(inkBefore);canvas.Invalidate();}
+            catch(Exception ex){inkError=ex.Message;eraserSelection=null;if(inkBefore!=null)map.Ink=new List<InkStroke>(inkBefore);RefreshEraserDetails();canvas.Invalidate();}
         }
         void FinishInk(bool commit)
         {
@@ -90,13 +90,14 @@ namespace HexMapEditor
             {
                 if(selection!=null&&inkError!=null)statusLabel.Text="Nie można wymazać: "+inkError;
                 else CommitSelectiveErase(selective);
+                if(selection!=null){RefreshEraserDetails();canvas.Invalidate();}
                 return;
             }
             if(eraseGesture!=null)
             {
                 var source=inkBefore;var gesture=eraseGesture;inkBefore=null;eraseGesture=null;activeStroke=null;inkPrevious=null;
-                if(!commit||inkError!=null){gesture.Dispose();map.Ink=new List<InkStroke>(source);if(inkError!=null)statusLabel.Text="Nie można wymazać: "+inkError;canvas.Invalidate();return;}
-                try{if(!gesture.MayAffect(source)){inkNoopCount++;gesture.Dispose();map.Ink=source;CommitSelectiveErase(selective);return;}StartInkCommit(source,gesture,selective);}
+                if(!commit||inkError!=null){gesture.Dispose();map.Ink=new List<InkStroke>(source);if(inkError!=null)statusLabel.Text="Nie można wymazać: "+inkError;RefreshEraserDetails();canvas.Invalidate();return;}
+                try{if(!gesture.MayAffect(source)){inkNoopCount++;gesture.Dispose();map.Ink=source;CommitSelectiveErase(selective);RefreshEraserDetails();return;}StartInkCommit(source,gesture,selective,selection);}
                 catch(Exception ex){if(pendingInk!=null)CompleteInkCommit(pendingInk,null,ex);else gesture.Dispose();map.Ink=new List<InkStroke>(source);statusLabel.Text="Nie można przygotować gumki: "+ex.Message;canvas.Invalidate();}
                 return;
             }
@@ -135,19 +136,23 @@ namespace HexMapEditor
         void DrawInk(Graphics graphics){var clock=System.Diagnostics.Stopwatch.StartNew();try{DrawInkCore(graphics);}finally{LastInkPaintMilliseconds=clock.Elapsed.TotalMilliseconds;InkPaintCount++;}}
         void DrawInkCore(Graphics graphics)
         {
-            if(hideInk){ReleaseInkHandoff();return;}var state=graphics.Save();graphics.TranslateTransform(pan.X,pan.Y);graphics.ScaleTransform(scale,scale);
-            if(inkHandoff!=null&&!ReferenceEquals(map.Ink,inkHandoffResult))ReleaseInkHandoff();
-            var preview=eraseGesture??(pendingInk==null?inkHandoff:pendingInk.Preview);if(preview!=null&&preview.Preview.PointCount>0)graphics.SetClip(preview.Preview,CombineMode.Exclude);
-            InkLayerRenderer.Draw(graphics,map.Ink,activeStroke,canvas.ClientRectangle,cameraInteraction,lowQuality);
-            graphics.Restore(state);if(inkHandoff!=null)ReleaseInkHandoff();
-            if((currentTool==EditorTool.Eraser||currentTool==EditorTool.Stylus)&&inkCursor.HasValue&&!pointerActive)
+            if(!hideInk)
+            {
+                var state=graphics.Save();graphics.TranslateTransform(pan.X,pan.Y);graphics.ScaleTransform(scale,scale);
+                if(inkHandoff!=null&&!ReferenceEquals(map.Ink,inkHandoffResult))ReleaseInkHandoff();
+                var preview=eraseGesture??(pendingInk==null?inkHandoff:pendingInk.Preview);if(preview!=null&&preview.Preview.PointCount>0)graphics.SetClip(preview.Preview,CombineMode.Exclude);
+                InkLayerRenderer.Draw(graphics,map.Ink,activeStroke,canvas.ClientRectangle,cameraInteraction,lowQuality);
+                graphics.Restore(state);
+            }
+            if(inkHandoff!=null)ReleaseInkHandoff();
+            if((currentTool==EditorTool.Eraser&&(!hideInk||(eraserTargets&~EraserTargets.Ink)!=0)||currentTool==EditorTool.Stylus&&!hideInk)&&inkCursor.HasValue&&!pointerActive)
             {
                 float r=inkToolSize*graphics.DpiX/96f/2;
                 var p=inkCursor.Value;
                 using(var edge=new Pen(Color.Black,3))graphics.DrawEllipse(edge,p.X-r,p.Y-r,2*r,2*r);
                 using(var pen=new Pen(Color.White,1.3f)){if(currentTool==EditorTool.Eraser)pen.DashStyle=DashStyle.Dash;graphics.DrawEllipse(pen,p.X-r,p.Y-r,2*r,2*r);}
             }
-            if(pointerTrail.Count==0&&!pointerActive)return;
+            if(hideInk||pointerTrail.Count==0&&!pointerActive)return;
             long now=PointerTime;
             var points=pointerTrail.Select(p=>new CometPoint(p.Point,now-p.Time,p.Phase,lowQuality?null:p.Palette,lowQuality&&p.Palette!=null?p.Palette.At(0):p.Color)).ToList();
             CometPoint? head=pointerActive?(CometPoint?)new CometPoint(pointerPosition,0,pointerPhase,lowQuality?null:pointerPalette,lowQuality&&pointerPalette!=null?pointerPalette.At(0):ColorTranslator.FromHtml(pointerColor)):null;

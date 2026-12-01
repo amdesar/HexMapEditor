@@ -122,7 +122,8 @@ namespace HexMapEditor
         }
         bool SaveClosingPreset(PresetWorkspace workspace,TerrainPreset preset,TerrainPreset candidate,bool mustSave)
         {
-            using(var dialog=new SavePresetDialog(preset,preset.Id!=PresetCatalog.DefaultId&&StoredPreset(preset)!=null,true,mustSave))
+            using(var dialog=new SavePresetDialog(preset,preset.Id!=PresetCatalog.DefaultId&&StoredPreset(preset)!=null,true,mustSave,
+                SuggestPresetName(workspace,preset,LibraryPaths.Presets)))
             {
                 if(RunModal(()=>dialog.ShowDialog(this))!=DialogResult.OK)return false;
                 try

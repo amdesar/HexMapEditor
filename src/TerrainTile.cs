@@ -7,6 +7,7 @@ namespace HexMapEditor
     internal sealed class TerrainChoiceButton : Button
     {
         internal Image FillImage;
+        internal string WeightCaption;
         bool keyboardFocus;
         protected override bool ShowFocusCues{get{return false;}}
         protected override void OnGotFocus(EventArgs e){keyboardFocus=Control.MouseButtons==MouseButtons.None;base.OnGotFocus(e);Invalidate();}
@@ -15,7 +16,7 @@ namespace HexMapEditor
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            var inner = Rectangle.Inflate(ClientRectangle, -3, -3);
+            var inner = Rectangle.Inflate(ClientRectangle, WeightCaption==null?-3:-1, WeightCaption==null?-3:-1);
             if (FillImage != null && inner.Width > 0 && inner.Height > 0)
             {
                 float factor = Math.Max((float)inner.Width / FillImage.Width, (float)inner.Height / FillImage.Height);
@@ -31,6 +32,13 @@ namespace HexMapEditor
                 TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(inner.X+x, inner.Y+y, inner.Width, inner.Height), outline, flags);
             TextRenderer.DrawText(e.Graphics, Text, Font, inner, ForeColor, flags);
             if (Focused&&keyboardFocus)using(var focus=new Pen(ChoiceStyle.ActiveBorder,2))e.Graphics.DrawRectangle(focus,Rectangle.Inflate(inner,-1,-1));
+            if(WeightCaption!=null)
+            {
+                int height=Math.Min(inner.Height,Font.Height+5);
+                var strip=new Rectangle(inner.Left,inner.Bottom-height,inner.Width,height);
+                using(var shade=new SolidBrush(Color.FromArgb(153,15,19,25)))e.Graphics.FillRectangle(shade,strip);
+                TextRenderer.DrawText(e.Graphics,WeightCaption,Font,strip,Color.White,flags);
+            }
         }
     }
     internal sealed class BufferedFlowPanel : FlowLayoutPanel

@@ -174,7 +174,7 @@ namespace HexMapEditor
         bool SavePresetCore(bool closing)
         {
             var p = ActivePreset(); bool saved = p.Id != PresetCatalog.DefaultId && StoredPreset(p)!=null;
-            using (var d = new SavePresetDialog(p, saved,closing))
+            using (var d = new SavePresetDialog(p, saved,closing,suggestedName:SuggestPresetName(activeDocument.Panel,p,LibraryPaths.Presets)))
             {
                 if (RunModal(() => d.ShowDialog(this)) != DialogResult.OK) return false;
                 string error; bool success=TrySaveWorkingPreset(LibraryPaths.Presets, d.AsNew, d.PresetName,d.Sections, out error);if(!success) ShowEditorMessage("Nie można zapisać presetu.\n" + error, "Błąd presetu", MessageBoxButtons.OK, MessageBoxIcon.Error);return success;

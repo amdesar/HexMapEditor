@@ -76,10 +76,10 @@ namespace HexMapEditor
                     int index = i; var fill = Fills[i];
                     var tile = new Panel { Width = 88, Height = 88, Margin = new Padding(4) };
                     var choose = new TerrainChoiceButton { Dock = DockStyle.Fill, BackColor = ColorTranslator.FromHtml(fill.Color), ForeColor = Color.White,
-                        Text = fill.Graphic == null ? fill.Color : "", AccessibleName = "Wariant " + (i + 1), FlatStyle = FlatStyle.Flat };
+                        Text = fill.Graphic == null ? fill.Color : "", AccessibleName = "Wariant " + (i + 1), FlatStyle = FlatStyle.Flat,
+                        WeightCaption=FillRules.Share(fill,totalWeight) };
+                    choose.FlatAppearance.BorderColor=Color.WhiteSmoke;choose.AccessibleDescription=choose.WeightCaption;
                     tile.Controls.Add(choose);
-                    var share=new Label{Text=FillRules.Share(fill,totalWeight),Dock=DockStyle.Bottom,Height=19,TextAlign=ContentAlignment.MiddleCenter};
-                    share.Click+=(s,e)=>Edit(index);tile.Controls.Add(share);share.BringToFront();
                     if (fill.Gradient != null)
                     {
                         string key="gradient:"+MapLogic.Serializer().Serialize(fill.Gradient);Bitmap image;if(!thumbnails.TryGetValue(key,out image))thumbnails.Add(key,image=GradientRules.Thumbnail(fill.Gradient,new Size(88,88)));choose.FillImage=image;choose.Text="";

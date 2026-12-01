@@ -153,20 +153,22 @@ namespace HexMapEditor
         }
         void UpdateHexDetails()
         {
-            var cell=map.Cells[selected];
-            bool hidden=CellMasked(selected);
+            var preview=EraserPreview;
+            var cell=EraserDrawingCell(selected);
+            bool hidden=preview==null?CellMasked(selected):EraserDrawingMask(selected);
             string key=cell.Id+(hidden?":hidden":":visible");
-            if(editorCellId!=key)
+            string contentKey=key+(preview!=null&&preview.Cells.Contains(selected)&&preview.Targets.HasFlag(EraserTargets.Description)?":erase":"");
+            if(editorCellId!=contentKey)
             {
-                descriptionExpanded=false;
-                textHistory.BreakGroups();editorCellId=key;
+                if(preview==null&&editorCellId!=key+":erase")descriptionExpanded=false;
+                textHistory.BreakGroups();editorCellId=contentKey;
                 cellDescription.SetContent(hidden?null:cell.RichDescription,hidden?"Treść ukryta przez mgłę lub ograniczenie widoczności.":cell.Description);
                 cellDescription.UpdateTools();
             }
-            cellDescription.Enabled=!hidden;
+            cellDescription.Enabled=!hidden&&preview==null;
             string coordinate=Coordinate(selected);
             bool named=!hidden&&!String.IsNullOrWhiteSpace(cell.Name);
-            hexDetailName.Display(key,hidden?"":cell.Name,named?cell.Name:coordinate,named?"("+coordinate+")":null,ChoiceStyle.ActiveBorder,!hidden);
+            hexDetailName.Display(key,hidden?"":cell.Name,named?cell.Name:coordinate,named?"("+coordinate+")":null,ChoiceStyle.ActiveBorder,!hidden&&preview==null);
             hexTerrain.Text=hidden?"Dane heksa ukryte":MapLogic.IsUnpainted(cell)?"Brak terenu":cell.Terrain;
             var color=hidden?Color.Silver:RepresentativeColors.Get(cell.Color,cell.Texture,cell.Gradient,map.Orientation=="FlatTop");
             hexTerrain.ForeColor=color.A==0?ParseColor(cell.Color):Color.FromArgb(255,color);
@@ -180,8 +182,8 @@ namespace HexMapEditor
         }
         void PaintHexDetail(object sender,PaintEventArgs e)
         {
-            if(selected<0||selected>=map.Cells.Count||CellMasked(selected))return;
-            var cell=map.Cells[selected];
+            if(selected<0||selected>=map.Cells.Count||EraserDrawingMask(selected))return;
+            var cell=EraserDrawingCell(selected);
             var client=((Control)sender).ClientSize;
             var center=new PointF(client.Width/2f,client.Height/2f);
             float radius=Math.Max(1,Math.Min(client.Width,client.Height)/2f-4);
@@ -202,9 +204,10 @@ namespace HexMapEditor
         void RefreshHexMembers(string key,bool hidden)
         {
             string signature=key+":"+documentRevision+":"+hideObjects+":"+previewWithoutFog+":"+hideDarkness;
+            var preview=EraserPreview;if(preview!=null&&preview.Objects.Count>0)signature+=":erase:"+preview.Objects.Count;
             if(signature==hexMemberKey)return;
             hexMemberKey=signature;
-            var objects=(hidden||hideObjects?Enumerable.Empty<MapObject>():HexMembers(selected)).ToArray();
+            var objects=(hidden||hideObjects?Enumerable.Empty<MapObject>():HexMembers(selected).Where(EraserDrawingObject)).ToArray();
             hexObjects.SuspendLayout();
             try
             {

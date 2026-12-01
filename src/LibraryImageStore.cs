@@ -13,7 +13,7 @@ namespace HexMapEditor
         static readonly string[] Extensions = { ".png", ".jpg", ".bmp", ".gif" };
         static readonly Regex OriginalStem = new Regex(@"-original(?:-[0-9]+)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        static string Sources(string catalog)
+        internal static string Sources(string catalog)
         {
             var path = new DirectoryInfo(Path.GetFullPath(catalog));
             if (path.Parent != null && new[] { "Icons", "Objects", "Backgrounds" }.Contains(path.Name, StringComparer.OrdinalIgnoreCase))
@@ -45,7 +45,7 @@ namespace HexMapEditor
             return file;
         }
 
-        static bool IsOriginalName(string file)
+        internal static bool IsOriginalName(string file)
         {
             if (String.IsNullOrEmpty(file) || file.Length > 255 || file.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
                 file.Any(Char.IsControl)) return false;
@@ -82,13 +82,14 @@ namespace HexMapEditor
             string root = Sources(catalog);
             if (!Directory.Exists(root)) return null;
             RequireOrdinaryPath(root);
-            foreach (string suffix in Extensions)
+            foreach (string path in LegacyOriginals(root,id))
             {
-                string path = Path.Combine(root, id + suffix);
                 if (File.Exists(path)) return Read(path, id);
             }
             return null;
         }
+        internal static IEnumerable<string> LegacyOriginals(string root,string id)
+        { return Extensions.Select(suffix=>Path.Combine(root,id+suffix)); }
 
         static GraphicSource Read(string path, string id)
         {

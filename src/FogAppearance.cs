@@ -11,13 +11,17 @@ namespace HexMapEditor
         {
             foreach (var tool in new[] { EditorTool.FogBrush, EditorTool.FogBucket })
             {
-                var button = toolButtons[tool];
-                var menu = new ContextMenuStrip();
-                menu.Items.Add("Wygląd mgły…", null, (s, e) => EditFogAppearance());
-                button.ContextMenuStrip = menu;
-                button.Disposed += (s, e) => menu.Dispose();
-                tips.SetToolTip(button, button.AccessibleName + ". Prawy przycisk: Wygląd mgły.");
+                AttachAppearanceMenu(tool,"Wygląd mgły…",EditFogAppearance,"Prawy przycisk: Wygląd mgły.");
             }
+        }
+        void AttachAppearanceMenu(EditorTool tool,string caption,Action open,string tooltip)
+        {
+            var button=toolButtons[tool];
+            var menu=new ContextMenuStrip{Renderer=new FitMenuRenderer(),BackColor=BackColor,ForeColor=ForeColor,
+                ShowImageMargin=false,ShowCheckMargin=false};
+            menu.Items.Add(caption,null,(s,e)=>open());MenuFence(menu);
+            button.ContextMenuStrip=menu;button.Disposed+=(s,e)=>menu.Dispose();
+            tips.SetToolTip(button,button.AccessibleName+". "+tooltip);
         }
         void EditFogAppearance()
         { try { EditFogAppearanceCore(); } finally { ArmCanvasInput(); } }

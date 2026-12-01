@@ -34,10 +34,10 @@ namespace HexMapEditor
         readonly SwitchBox terrains=new SwitchBox{Text="Tereny",Checked=true,AutoSize=true},icons=new SwitchBox{Text="Ikony",Checked=true,AutoSize=true},objects=new SwitchBox{Text="Obiekty",Checked=true,AutoSize=true};
         internal PresetSections Sections{get{return (terrains.Checked?PresetSections.Terrains:0)|(icons.Checked?PresetSections.Icons:0)|(objects.Checked?PresetSections.Objects:0);}}
         public bool AsNew { get { return asNew.Checked; } } public string PresetName { get { return name.Text.Trim(); } }
-        public SavePresetDialog(TerrainPreset preset, bool saved,bool all=false,bool mustSave=false) : base("Zapisz preset", 410)
+        public SavePresetDialog(TerrainPreset preset, bool saved,bool all=false,bool mustSave=false,string suggestedName=null) : base("Zapisz preset", 410)
         {
             overwrite.Enabled = saved && preset.Id != PresetCatalog.DefaultId; overwrite.Checked = overwrite.Enabled; asNew.Checked = !overwrite.Enabled;
-            name.Text = preset.Name + (preset.Id == PresetCatalog.DefaultId || saved ? " — kopia" : ""); name.Enabled = asNew.Checked;
+            name.Text = suggestedName??(preset.Name + (preset.Id == PresetCatalog.DefaultId || saved ? " — kopia" : "")); name.Enabled = asNew.Checked;
             Layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30)); Layout.Controls.Add(overwrite, 0, 0); Layout.SetColumnSpan(overwrite, 3);
             Layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30)); Layout.Controls.Add(asNew, 0, 1); Layout.SetColumnSpan(asNew, 3);
             Row(2, "Nowa nazwa", name, true);

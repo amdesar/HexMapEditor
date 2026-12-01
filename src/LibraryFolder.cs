@@ -23,6 +23,10 @@ namespace HexMapEditor
                 RunModal(() => dialog.ShowDialog(this));
                 if (!dialog.Saved) return;
             }
+            RefreshGraphicLibraries();
+        }
+        void RefreshGraphicLibraries()
+        {
             terrainGraphics = null;
             backgroundLibrary = null;
             LoadIcons();

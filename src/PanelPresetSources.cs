@@ -110,6 +110,7 @@ namespace HexMapEditor
             replaceDraft=asNew&&current.Id!=PresetCatalog.DefaultId&&stored==null&&sections==PresetSections.All;
             if(asNew)
             {
+                candidate=candidate.Copy();
                 if(!replaceDraft&&workspace.Presets.Count>=100)throw new InvalidDataException("Limit 100 roboczych presetów w projekcie.");
                 if(!replaceDraft)candidate.Id=Guid.NewGuid().ToString("N");
                 candidate.Name=(name??"").Trim();
@@ -119,6 +120,35 @@ namespace HexMapEditor
             else if(stored==null)throw new IOException("Preset nie ma zapisanego pliku. Zapisz jako nowy.");
             var latest=asNew?null:PresetCatalog.ReadFile(stored.FilePath);
             return PresetCatalog.PrepareWrite(PresetSets.Merge(candidate,latest,sections),directory,!asNew,asNew?null:stored);
+        }
+        string SuggestPresetName(PresetWorkspace workspace,TerrainPreset preset,string directory)
+        {
+            if(preset.Id==PresetCatalog.DefaultId||StoredPreset(preset)!=null)return null;
+            var names=workspace.Presets.Where(p=>p.Id!=preset.Id).Select(p=>p.Name)
+                .Concat(libraryPresets.Select(p=>p.Name)).ToList();
+            try
+            {
+                if(Directory.Exists(directory))foreach(var path in Directory.EnumerateFiles(directory,"*.json"))
+                {
+                    try{names.Add(PresetCatalog.ReadIdentity(path).Name);}
+                    catch(Exception error)
+                    {if(!(error is IOException||error is InvalidDataException||error is UnauthorizedAccessException||error is ArgumentException||error is InvalidOperationException))throw;}
+                }
+            }
+            catch(IOException){}catch(UnauthorizedAccessException){}
+            return FirstFreePresetName(preset.Name,names);
+        }
+        internal static string FirstFreePresetName(string name,IEnumerable<string> occupied)
+        {
+            var used=new HashSet<string>(occupied.Select(value=>(value??"").Trim().Normalize()),StringComparer.OrdinalIgnoreCase);
+            used.Add(PresetCatalog.Default().Name.Normalize());
+            string basis=PresetFiles.Shorten(name.Trim(),200),candidate=basis;
+            for(int number=2;used.Contains(candidate.Normalize());number++)
+            {
+                string suffix=" "+number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                candidate=PresetFiles.Shorten(basis,200-suffix.Length)+suffix;
+            }
+            return candidate;
         }
         static void ApplySavedSections(TerrainPreset working,TerrainPreset saved,PresetSections sections)
         {

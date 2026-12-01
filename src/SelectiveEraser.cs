@@ -31,25 +31,32 @@ namespace HexMapEditor
         readonly MapData map;
         readonly double radius;
         readonly HashSet<Point> sampledHexes=new HashSet<Point>();
-        readonly List<PointF> path=new List<PointF>();
+        readonly Dictionary<int,CellData> projected=new Dictionary<int,CellData>();
+        readonly HashSet<string> testedObjects=new HashSet<string>();
+        HashSet<int> visibleLight;
         PointF? previous;
         internal readonly HashSet<int> Cells=new HashSet<int>();
+        internal readonly HashSet<string> Objects=new HashSet<string>();
         internal readonly EraserTargets Targets;
 
         internal EraserSelection(MapData map,EraserTargets targets,double radius)
         {this.map=map;Targets=targets;this.radius=radius;}
 
         internal void BreakPath(){previous=null;}
-        internal void Add(PointF point)
+        internal void Add(PointF point,Func<MapObject,bool> visible)
         {
+            var from=previous??point;
             if(Targets.HasFlag(EraserTargets.Objects))
             {
-                if(!previous.HasValue&&path.Count>0)path.Add(new PointF(Single.NaN,Single.NaN));
-                path.Add(point);
+                foreach(var obj in map.Objects)
+                    if(!testedObjects.Contains(obj.Id)&&Hits(new PointF(obj.X,obj.Y),from,point))
+                    {
+                        testedObjects.Add(obj.Id);
+                        if(visible(obj)){Objects.Add(obj.Id);visibleLight=null;}
+                    }
             }
             if((Targets&~(EraserTargets.Objects|EraserTargets.Ink))!=0)
             {
-                var from=previous??point;
                 double dx=point.X-from.X,dy=point.Y-from.Y;
                 int steps=Math.Max(1,(int)Math.Ceiling(Math.Sqrt(dx*dx+dy*dy)/12));
                 for(int i=1;i<=steps;i++)
@@ -61,19 +68,33 @@ namespace HexMapEditor
             previous=point;
         }
 
-        internal bool Hits(PointF center)
+        bool Hits(PointF center,PointF from,PointF point)
         {
-            PointF? last=null;
-            foreach(var point in path)
-            {
-                if(Single.IsNaN(point.X)){last=null;continue;}
-                var from=last??point;
-                double dx=point.X-from.X,dy=point.Y-from.Y,length=dx*dx+dy*dy;
-                double fraction=length==0?0:Math.Max(0,Math.Min(1,((center.X-from.X)*dx+(center.Y-from.Y)*dy)/length));
-                if(BrushGeometry.InsideCircle(center.X-from.X-dx*fraction,center.Y-from.Y-dy*fraction,radius))return true;
-                last=point;
-            }
-            return false;
+            double dx=point.X-from.X,dy=point.Y-from.Y,length=dx*dx+dy*dy;
+            double fraction=length==0?0:Math.Max(0,Math.Min(1,((center.X-from.X)*dx+(center.Y-from.Y)*dy)/length));
+            return BrushGeometry.InsideCircle(center.X-from.X-dx*fraction,center.Y-from.Y-dy*fraction,radius);
+        }
+
+        internal CellData Cell(int index)
+        {
+            if(!Cells.Contains(index))return map.Cells[index];
+            CellData result;
+            if(projected.TryGetValue(index,out result))return result;
+            result=map.Cells[index].SnapshotCopy();
+            if(Targets.HasFlag(EraserTargets.Terrain))MapLogic.UnpaintedState.ApplyTo(result);
+            if(Targets.HasFlag(EraserTargets.Name))result.Name="";
+            if(Targets.HasFlag(EraserTargets.Description)){result.Description="";result.RichDescription=null;result.NotesFormat="plainText";}
+            if(Targets.HasFlag(EraserTargets.Icons)){result.IconId=result.IconEntryId=result.IconName=null;}
+            if(Targets.HasFlag(EraserTargets.Fog))result.Fog=false;
+            if(Targets.HasFlag(EraserTargets.Darkness))result.Darkness=false;
+            projected.Add(index,result);return result;
+        }
+
+        internal bool Lit(int index,bool hideObjects)
+        {
+            if(hideObjects)return false;
+            if(visibleLight==null)visibleLight=LightGeometry.Coverage(map,Objects);
+            return visibleLight.Contains(index);
         }
     }
 
@@ -81,6 +102,20 @@ namespace HexMapEditor
     {
         EraserTargets eraserTargets=EraserTargets.Ink;
         EraserSelection eraserSelection;
+        EraserSelection EraserPreview { get { return eraserSelection??(pendingInk==null?null:pendingInk.LayerPreview); } }
+        CellData EraserDrawingCell(int index){var preview=EraserPreview;return preview==null?map.Cells[index]:preview.Cell(index);}
+        bool EraserDrawingObject(MapObject obj){var preview=EraserPreview;return preview==null||!preview.Objects.Contains(obj.Id);}
+        bool EraserDrawingDark(int index)
+        {
+            var preview=EraserPreview;
+            return preview==null?EffectiveDarkness(index):preview.Cell(index).Darkness&&!(preview.Objects.Count==0?LitCells().Contains(index):preview.Lit(index,hideObjects));
+        }
+        bool EraserDrawingMask(int index)
+        { return index>=0&&((!previewWithoutFog&&EraserDrawingCell(index).Fog)||(!hideDarkness&&EraserDrawingDark(index))); }
+        void RefreshEraserDetails()
+        {
+            if(selected>=0&&hexDetailScroll.Visible)UpdateHexDetails();
+        }
         static readonly string[] EraserNames={"Teren","Nazwa heksa","Opis heksa","Ikony","Obiekty","Ograniczenie widoczności","Mgła","Rysik"};
         static EraserTargets EraserFlag(int index){return (EraserTargets)(1<<index);}
 
@@ -144,8 +179,7 @@ namespace HexMapEditor
             }
             if(targets.HasFlag(EraserTargets.Objects))
             {
-                var ids=new HashSet<string>(map.Objects.Where(o=>selection.Hits(new PointF(o.X,o.Y))&&!ObjectListMasked(o)).Select(o=>o.Id));
-                AddObjectDeletions(action,ids);
+                AddObjectDeletions(action,selection.Objects);
             }
             return action.Changes.Count+action.Layers.Count+action.ErasedText.Count+action.Objects.Count==0?null:action;
         }

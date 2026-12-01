@@ -304,7 +304,7 @@ namespace HexMapEditor
             {
                 if(!ReferenceEquals(doc,activeDocument))SwitchDocument(doc);
                 if(!ConfirmDiscard(doc,mustSave))return false;
-                if(!mustSave)
+                if(!mustSave&&documents.Count>1)
                 {
                     retainedPresets.Add(doc.Panel);
                     DetachDocument(doc);
