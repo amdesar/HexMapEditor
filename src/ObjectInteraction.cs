@@ -22,12 +22,34 @@ namespace HexMapEditor
         PointF World(Point p){return new PointF((p.X-pan.X)/scale,(p.Y-pan.Y)/scale);}
         PointF Screen(PointF p){return new PointF(pan.X+p.X*scale,pan.Y+p.Y*scale);}
         bool HiddenPoint(PointF world){int at=ObjectGeometry.Hit(map,world);return CellMasked(at);}
-        Region VisibleObjectRegion(bool real=false,bool preview=false)
+        Region VisibleObjectRegion(RectangleF bounds,bool preview=false)
         {
-            var region=new Region();for(int i=0;i<map.Cells.Count;i++)if(real?(map.Cells[i].Fog||EffectiveDarkness(i)):preview?EraserDrawingMask(i):CellMasked(i))using(var path=ObjectGeometry.Hex(map,BrushGeometry.Center(map,i%map.Columns,i/map.Columns),28.03f))region.Exclude(path);return region;
+            var region=new Region(bounds);
+            if(previewWithoutFog&&hideDarkness&&!preview)return region;
+            // A decoration only intersects nearby hexes. Repeat the same exact mask
+            // polygons as before, including the small overlap at shared edges.
+            const float radius=28.03f;
+            bool flat=map.Orientation=="FlatTop";
+            double width=28*Math.Sqrt(3);
+            double stepX=flat?42:width,stepY=flat?width:42;
+            int firstCol=Math.Max(0,(int)Math.Floor((bounds.Left-2*radius)/stepX));
+            int lastCol=Math.Min(map.Columns-1,(int)Math.Ceiling((bounds.Right+radius)/stepX));
+            int firstRow=Math.Max(0,(int)Math.Floor((bounds.Top-2*radius)/stepY));
+            int lastRow=Math.Min(map.Rows-1,(int)Math.Ceiling((bounds.Bottom+radius)/stepY));
+            for(int row=firstRow;row<=lastRow;row++)
+            for(int col=firstCol;col<=lastCol;col++)
+            {
+                int index=row*map.Columns+col;
+                var center=BrushGeometry.Center(map,col,row);
+                if(center.X+radius<=bounds.Left||center.X-radius>=bounds.Right||
+                    center.Y+radius<=bounds.Top||center.Y-radius>=bounds.Bottom||
+                    !(preview?EraserDrawingMask(index):CellMasked(index)))continue;
+                using(var path=ObjectGeometry.Hex(map,center,radius))region.Exclude(path);
+            }
+            return region;
         }
         bool ObjectVisible(MapObject o)
-        {if(hideObjects)return false;using(var region=VisibleObjectRegion()){region.Intersect(ObjectBounds(o));using(var matrix=new Matrix())return region.GetRegionScans(matrix).Any(r=>r.Width>.001f&&r.Height>.001f);}}
+        {if(hideObjects)return false;using(var region=VisibleObjectRegion(ObjectBounds(o)))using(var matrix=new Matrix())return region.GetRegionScans(matrix).Any(r=>r.Width>.001f&&r.Height>.001f);}
         MapObject HitObject(PointF world)
         {if(hideObjects || HiddenPoint(world))return null;return map.Objects.LastOrDefault(o=>ObjectBounds(o).Contains(world));}
         void ChooseObject(MapObject hit,bool control)
@@ -49,7 +71,7 @@ namespace HexMapEditor
         {
             var state=g.Save();g.TranslateTransform(origin.X,origin.Y);g.ScaleTransform(zoom,zoom);
             var preview=export?null:EraserPreview;
-            using(var visible=VisibleObjectRegion(preview:preview!=null)){
+            try{
                 var frames = map.Groups.Where(group => group.FrameEnabled)
                     .SelectMany(group => group.Members.Select(id => new { Id = id, group.FrameColor }))
                     .ToDictionary(entry => entry.Id, entry => entry.FrameColor);
@@ -58,9 +80,15 @@ namespace HexMapEditor
                     if(preview!=null&&preview.Objects.Contains(obj.Id))continue;
                     var bounds = ObjectBounds(obj);
                     g.DrawImage(AssetBitmap(map.IconAssets.First(a => a.Id == obj.AssetId), false), bounds);
-                    var decorationState = g.Save(); g.SetClip(visible,CombineMode.Intersect);
                     string color;
-                    if (frames.TryGetValue(obj.Id, out color))
+                    bool frameVisible=frames.TryGetValue(obj.Id,out color);
+                    bool selectionVisible=!export&&selectedObjects.Contains(obj.Id);
+                    if(!frameVisible&&!selectionVisible)continue;
+                    float borderAllowance=Math.Max(8/scale,4/zoom);
+                    var decorated=RectangleF.Inflate(bounds,borderAllowance,borderAllowance);
+                    var decorationState = g.Save();
+                    using(var visible=VisibleObjectRegion(decorated,preview!=null))g.SetClip(visible,CombineMode.Intersect);
+                    if (frameVisible)
                     {
                         using (var pen = new Pen(ColorTranslator.FromHtml(color), 3 / zoom))
                         {
@@ -69,7 +97,7 @@ namespace HexMapEditor
                             g.DrawRectangle(pen, frame.X, frame.Y, frame.Width, frame.Height);
                         }
                     }
-                    if (!export&&selectedObjects.Contains(obj.Id))
+                    if (selectionVisible)
                     {
                         var outline = RectangleF.Inflate(bounds, 6 / scale, 6 / scale);
                         using (var pen = new Pen(ChoiceStyle.ActiveBorder, 2 / scale))
@@ -77,7 +105,7 @@ namespace HexMapEditor
                     }
                     g.Restore(decorationState);
                 }
-            }g.Restore(state);
+            }finally{g.Restore(state);}
             if(!export&&objectSelecting&&selectionPath.Count>1)using(var pen=new Pen(ChoiceStyle.ActiveBorder,1.5f)){var points=selectionPath.Select(Screen).ToArray();if(selectionKind==1){g.DrawLines(pen,points);g.DrawLine(pen,points[points.Length-1],points[0]);}else{var r=SelectionRectangle(selectionPath[0],selectionPath[selectionPath.Count-1]);var a=Screen(r.Location);g.DrawRectangle(pen,a.X,a.Y,r.Width*scale,r.Height*scale);}}
         }
         static RectangleF SelectionRectangle(PointF a,PointF b){return RectangleF.FromLTRB(Math.Min(a.X,b.X),Math.Min(a.Y,b.Y),Math.Max(a.X,b.X),Math.Max(a.Y,b.Y));}
@@ -109,9 +137,8 @@ namespace HexMapEditor
                 float dx=p.X-objectDragStart.X,dy=p.Y-objectDragStart.Y;
                 if(objectDragBefore.Count>0){dx=Math.Max(objectDragBefore.Values.Max(o=>-10000000-o.X),Math.Min(objectDragBefore.Values.Min(o=>10000000-o.X),dx));dy=Math.Max(objectDragBefore.Values.Max(o=>-10000000-o.Y),Math.Min(objectDragBefore.Values.Min(o=>10000000-o.Y),dy));}
                 foreach(var before in objectDragBefore.Values){var obj=map.Objects.First(o=>o.Id==before.Id);var from=objectPreviousCursor.HasValue?new PointF?(new PointF(obj.X,obj.Y)):null;obj.X=before.X+dx;obj.Y=before.Y+dy;
-                    AddReveal(objectGesture,obj,from);
+                    AddReveal(objectGesture,obj,from,apply:true);
                 }
-                foreach(var layer in objectGesture.Layers)layer.Apply(map.Cells.First(c=>c.Id==layer.CellId),true);
                 objectPreviousCursor=p;InvalidateLight();canvas.Invalidate();return true;
             }
             if(objectSelecting){if(Math.Abs(e.X-dragOrigin.X)+Math.Abs(e.Y-dragOrigin.Y)>3)dragging=true;if(selectionKind==1){if(selectionPath.Count==1||Distance(selectionPath.Last(),p)>3/scale)selectionPath.Add(p);}else{if(selectionPath.Count==1)selectionPath.Add(p);else selectionPath[1]=p;}canvas.Invalidate();return true;}

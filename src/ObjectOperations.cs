@@ -16,9 +16,16 @@ namespace HexMapEditor
             if(map.IconAssets.Count+action.RequiredAssets.Count>=IconAssets.MaxAssets||map.IconAssets.Sum(a=>(long)a.Png.Length)+action.RequiredAssets.Sum(a=>(long)a.Png.Length)+asset.Png.Length>44L*1024*1024)throw new IOException("Limit wspólnych zasobów mapy. Zapisz i ponownie otwórz mapę, aby zwolnić zasoby Undo.");
             action.RequiredAssets.Add(asset);
         }
-        void AddReveal(EditAction action,MapObject obj,PointF? from)
+        void AddReveal(EditAction action,MapObject obj,PointF? from,bool apply=false)
         {
-            foreach(int i in ObjectGeometry.Reveal(map,GroupRules.Effective(map,obj),from))if(map.Cells[i].Fog&&!action.Layers.Any(l=>l.CellId==map.Cells[i].Id&&l.Fog))action.Layers.Add(new LayerChange{CellId=map.Cells[i].Id,Fog=true,BeforeFog=true,AfterFog=false});
+            foreach(int i in ObjectGeometry.Reveal(map,GroupRules.Effective(map,obj),from))
+            {
+                var cell=map.Cells[i];
+                if(!cell.Fog||!apply&&action.Layers.Any(l=>l.CellId==cell.Id&&l.Fog))continue;
+                var layer=new LayerChange{CellId=cell.Id,Fog=true,BeforeFog=true,AfterFog=false};
+                action.Layers.Add(layer);
+                if(apply)layer.Apply(cell,true);
+            }
         }
         MapObject PlaceObject(PointF point)
         {
