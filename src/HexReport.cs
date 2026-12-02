@@ -15,9 +15,9 @@ namespace HexMapEditor
     internal sealed class HexReportSection
     {
         internal string Coordinate,Name,Terrain,Icon,Objects,Description,RichDescription;
+        internal string Heading { get { return Name==null?Coordinate:Coordinate+" — "+Name; } }
         internal IEnumerable<KeyValuePair<string,string>> Fields()
         {
-            if(Name!=null)yield return new KeyValuePair<string,string>("Nazwa heksa",Name);
             if(Terrain!=null)yield return new KeyValuePair<string,string>("Teren",Terrain);
             if(Icon!=null)yield return new KeyValuePair<string,string>("Ikona",Icon);
             if(Objects!=null)yield return new KeyValuePair<string,string>("Obiekty",Objects);
@@ -41,7 +41,7 @@ namespace HexMapEditor
                 var section=new HexReportSection { Coordinate=MapLogic.Coordinate(i,map.Columns) };
                 if(fields.HasFlag(HexReportFields.Name))section.Name=WhenPresent(cell.Name);
                 if(fields.HasFlag(HexReportFields.Terrain)&&!MapLogic.IsUnpainted(cell))
-                    section.Terrain=cell.Terrain+" ("+(cell.Texture!=null?"grafika „"+cell.Texture.Name+"”":cell.Gradient!=null?"gradient":cell.Color)+")";
+                    section.Terrain=cell.Terrain+" ("+(cell.Texture!=null?GraphicName(cell.Texture):cell.Gradient!=null?"gradient":cell.Color)+")";
                 if(fields.HasFlag(HexReportFields.Icon)&&cell.IconId!=null)section.Icon=WhenPresent(cell.IconName);
                 if(objects!=null)section.Objects=WhenPresent(String.Join(", ",objects[i]));
                 if(fields.HasFlag(HexReportFields.Description))
@@ -51,18 +51,29 @@ namespace HexMapEditor
                         NoteCodec.Read(cell.RichDescription).Blocks.Any(ContainsPicture)))
                         section.RichDescription=cell.RichDescription;
                 }
-                if(section.Fields().Any()||section.Description!=null||section.RichDescription!=null)Sections.Add(section);
+                if(section.Name!=null||section.Fields().Any()||section.Description!=null||section.RichDescription!=null)Sections.Add(section);
             }
         }
         static bool ContainsPicture(RichNode node){return node.Kind=="image"||node.Children.Any(ContainsPicture);}
         static string WhenPresent(string value){return String.IsNullOrWhiteSpace(value)?null:value;}
+        static string GraphicName(GraphicDefinition graphic)
+        {
+            return String.IsNullOrWhiteSpace(graphic.Name)||String.Equals(graphic.Name,graphic.Id,StringComparison.OrdinalIgnoreCase)
+                ?"grafika":"grafika „"+graphic.Name+"”";
+        }
 
         internal IEnumerable<RichNode> Blocks()
         {
             yield return Paragraph(Title,size:24,bold:true);
+            bool separate=false;
             foreach(var section in Sections)
             {
-                yield return Paragraph(section.Coordinate,size:19,bold:true);
+                var heading=Paragraph(section.Heading,size:19,bold:true);
+                heading.Kind="report-heading";
+                heading.Marker=separate?"separator":null;
+                heading.Bold=section.Fields().Any()||section.RichDescription!=null||section.Description!=null;
+                yield return heading;
+                separate=true;
                 foreach(var field in section.Fields())
                 {
                     var paragraph=Paragraph(field.Key+" — ",bold:true);
@@ -85,9 +96,11 @@ namespace HexMapEditor
             using(var target=new StreamWriter(path,false,new UTF8Encoding(false)))
             {
                 target.WriteLine(Title);target.WriteLine();
-                foreach(var section in Sections)
+                for(int i=0;i<Sections.Count;i++)
                 {
-                    target.WriteLine("=== "+section.Coordinate+" ===");
+                    var section=Sections[i];
+                    if(i!=0){target.WriteLine("----------------");target.WriteLine();}
+                    target.WriteLine("=== "+section.Heading+" ===");
                     foreach(var field in section.Fields())target.WriteLine(field.Key+" — "+field.Value);
                     if(section.Description!=null){target.WriteLine("Opis");target.WriteLine(section.Description);}
                     target.WriteLine();
@@ -144,7 +157,7 @@ namespace HexMapEditor
                         else PdfReport.Save(report,path);
                     });}
                     finally{UseWaitCursor=false;}
-                    statusLabel.Text="Zapisano informacje o heksach: "+destination.Path;
+                    ExportSucceeded("Informacje o heksach ("+format.ToString().ToUpperInvariant()+")",destination.Path);
                 }
             });
         }

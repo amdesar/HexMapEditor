@@ -20,6 +20,26 @@ namespace HexMapEditor
             return line.GetWidenedPathGeometry(Pen(diameter),Tolerance(diameter),Media.ToleranceType.Absolute);
         }
         static Media.Pen Pen(double width){return new Media.Pen(Media.Brushes.Black,width){StartLineCap=Media.PenLineCap.Round,EndLineCap=Media.PenLineCap.Round,LineJoin=Media.PenLineJoin.Round};}
+        internal static string Translate(InkStroke stroke,double dx,double dy)
+        {
+            var translated=Geometry(stroke).Clone();
+            Func<WPoint,WPoint> shift=p=>new WPoint(p.X+dx,p.Y+dy);
+            foreach(var figure in translated.Figures)
+            {
+                figure.StartPoint=shift(figure.StartPoint);
+                foreach(var segment in figure.Segments)
+                {
+                    var line=segment as Media.LineSegment;
+                    if(line!=null){line.Point=shift(line.Point);continue;}
+                    var curve=segment as Media.BezierSegment;
+                    if(curve!=null){curve.Point1=shift(curve.Point1);curve.Point2=shift(curve.Point2);curve.Point3=shift(curve.Point3);continue;}
+                    var lines=segment as Media.PolyLineSegment;
+                    var points=lines!=null?lines.Points:((Media.PolyBezierSegment)segment).Points;
+                    for(int i=0;i<points.Count;i++)points[i]=shift(points[i]);
+                }
+            }
+            return translated.ToString(CultureInfo.InvariantCulture);
+        }
         internal static Media.PathGeometry Geometry(InkStroke stroke)
         {
             if(stroke.Surface!=null)

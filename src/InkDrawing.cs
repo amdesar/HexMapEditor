@@ -37,6 +37,12 @@ namespace HexMapEditor
     internal static class InkGeometry
     {
         internal const int MaxStrokes=5000, MaxPoints=200000, MaxStrokePoints=10000;
+        internal static InkStroke Translate(InkStroke stroke,float dx,float dy)
+        {
+            return new InkStroke{Id=stroke.Id,Color=stroke.Color,Width=stroke.Width,Gradient=stroke.Gradient,CycleWorld=stroke.CycleWorld,
+                Points=stroke.Points.Select(p=>new InkPoint{X=p.X+dx,Y=p.Y+dy,Distance=p.Distance}).ToList(),
+                Surface=stroke.Surface==null?null:InkSurface.Translate(stroke,dx,dy)};
+        }
         internal static int PointCost(InkStroke stroke){if(stroke.Surface==null)return stroke.Points.Count;InkSurface.Validate(stroke);return stroke.Points.Count+stroke.CachedSurfacePointCount;}
         internal static void Validate(List<InkStroke> strokes)
         {

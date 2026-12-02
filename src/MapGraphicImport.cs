@@ -9,7 +9,7 @@ namespace HexMapEditor
     internal sealed class MapGraphic
     {
         internal ImportCategory Category;
-        internal string Name,MapName;
+        internal string Name,MapName,LibraryEntryId;
         internal readonly HashSet<string> Origins=new HashSet<string>();
         internal GraphicDefinition Terrain;
         internal IconAsset Square;
@@ -86,19 +86,19 @@ namespace HexMapEditor
                 if((!usedOnly||cell.Fog)&&cell.FogFill.Graphic!=null)yield return Terrain(cell.FogFill.Graphic,null,"Mgła na mapie");
                 if((!usedOnly||cell.Darkness)&&cell.DarkFill.Graphic!=null)yield return Terrain(cell.DarkFill.Graphic,null,"Ograniczenie widoczności na mapie");
                 IconAsset asset;
-                if(cell.IconId!=null&&assets.TryGetValue(cell.IconId,out asset))yield return Square(asset,cell.IconName,ImportCategory.Icons,"Ikona na mapie");
+                if(cell.IconId!=null&&assets.TryGetValue(cell.IconId,out asset))yield return Square(asset,cell.IconName,ImportCategory.Icons,"Ikona na mapie",cell.IconEntryId);
             }
             foreach(var obj in map.Objects)
             {
                 IconAsset asset;
-                if(assets.TryGetValue(obj.AssetId,out asset))yield return Square(asset,obj.Name,ImportCategory.Objects,"Instancja na mapie");
+                if(assets.TryGetValue(obj.AssetId,out asset))yield return Square(asset,obj.Name,ImportCategory.Objects,"Instancja na mapie",obj.TemplateId);
             }
             if(map.Background!=null)yield return new MapGraphic {Name="Tło mapy",Category=ImportCategory.Backgrounds,Background=map.Background,Origins={"Tło mapy"}};
         }
         static MapGraphic Terrain(GraphicDefinition graphic,string fallback,string origin)
         {return new MapGraphic {Name=graphic.Name??fallback??"Grafika terenu",Category=ImportCategory.Terrains,Terrain=graphic,Origins={origin}};}
-        static MapGraphic Square(IconAsset asset,string name,ImportCategory category,string origin)
-        {return new MapGraphic {Name=name??asset.Name,Category=category,Square=asset,Origins={origin}};}
+        static MapGraphic Square(IconAsset asset,string name,ImportCategory category,string origin,string entryId=null)
+        {return new MapGraphic {Name=name??asset.Name,Category=category,Square=asset,LibraryEntryId=entryId,Origins={origin}};}
     }
 
     internal sealed class MapGraphicImport

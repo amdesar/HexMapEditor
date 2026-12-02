@@ -46,27 +46,47 @@ namespace HexMapEditor
             {
                 using (var lease = prepared == null ? GraphicSources.Decode(settings.Source) : null)
                 using (var g = Graphics.FromImage(result))
-                using (var attributes = new ImageAttributes())
-                {
-                    var source = prepared ?? lease;
-                    var crop = new RectangleF((float)(settings.Left * source.Width), (float)(settings.Top * source.Height),
-                        (float)(settings.Width * source.Width), (float)(settings.Height * source.Height));
-                    // Geometry follows the viewport, never the rounded working bitmap dimensions.
-                    float cover = Math.Max(viewport.Width / crop.Width, viewport.Height / crop.Height);
-                    float width = viewport.Width / cover, height = viewport.Height / cover;
-                    crop = new RectangleF(crop.X + (crop.Width - width) / 2, crop.Y + (crop.Height - height) / 2, width, height);
-                    float s = settings.Saturation / 100f, r = .2126f * (1 - s), green = .7152f * (1 - s), b = .0722f * (1 - s);
-                    attributes.SetColorMatrix(new ColorMatrix(new[] {
-                        new[]{r+s,r,r,0f,0f}, new[]{green,green+s,green,0f,0f}, new[]{b,b,b+s,0f,0f},
-                        new[]{0f,0f,0f,1f,0f}, new[]{0f,0f,0f,0f,1f} }));
-                    attributes.SetWrapMode(System.Drawing.Drawing2D.WrapMode.TileFlipXY);
-                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                    g.DrawImage(source, new Rectangle(0, 0, size.Width, size.Height), crop.X, crop.Y, crop.Width, crop.Height, GraphicsUnit.Pixel, attributes);
-                }
+                    DrawCrop(g,settings,prepared??lease,new Rectangle(Point.Empty,size),viewport,1);
                 if (settings.Blur > 0) Blur(result, Math.Max(1, (int)Math.Round(settings.Blur * factor)));
                 return result;
             }
             catch { result.Dispose(); throw; }
+        }
+        internal static void DrawExport(Graphics g,MapBackground settings,Rectangle area)
+        {
+            if(settings.Blur==0)
+            {
+                Validate(settings);
+                using(var source=GraphicSources.Decode(settings.Source))
+                    DrawCrop(g,settings,source,area,area.Size,settings.Opacity/100f);
+                return;
+            }
+            using(var image=Render(settings,area.Size))
+            using(var attributes=new ImageAttributes())
+            {
+                attributes.SetColorMatrix(new ColorMatrix { Matrix33=settings.Opacity/100f });
+                attributes.SetWrapMode(System.Drawing.Drawing2D.WrapMode.TileFlipXY);
+                g.DrawImage(image,area,0,0,image.Width,image.Height,GraphicsUnit.Pixel,attributes);
+            }
+        }
+        static void DrawCrop(Graphics g,MapBackground settings,Bitmap source,Rectangle area,Size viewport,float opacity)
+        {
+            using(var attributes=new ImageAttributes())
+            {
+                var crop = new RectangleF((float)(settings.Left * source.Width), (float)(settings.Top * source.Height),
+                    (float)(settings.Width * source.Width), (float)(settings.Height * source.Height));
+                // Geometry follows the viewport, never the rounded working bitmap dimensions.
+                float cover = Math.Max(viewport.Width / crop.Width, viewport.Height / crop.Height);
+                float width = viewport.Width / cover, height = viewport.Height / cover;
+                crop = new RectangleF(crop.X + (crop.Width - width) / 2, crop.Y + (crop.Height - height) / 2, width, height);
+                float s = settings.Saturation / 100f, r = .2126f * (1 - s), green = .7152f * (1 - s), b = .0722f * (1 - s);
+                attributes.SetColorMatrix(new ColorMatrix(new[] {
+                    new[]{r+s,r,r,0f,0f}, new[]{green,green+s,green,0f,0f}, new[]{b,b,b+s,0f,0f},
+                    new[]{0f,0f,0f,opacity,0f}, new[]{0f,0f,0f,0f,1f} }));
+                attributes.SetWrapMode(System.Drawing.Drawing2D.WrapMode.TileFlipXY);
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.DrawImage(source,area,crop.X,crop.Y,crop.Width,crop.Height,GraphicsUnit.Pixel,attributes);
+            }
         }
         static void Blur(Bitmap image, int radius)
         {

@@ -8,11 +8,12 @@ namespace HexMapEditor
     internal static class MapDrop
     {
         internal const int Limit=8;
-        internal static void Attach(Control target,Func<bool> ready,Action<string[]> receive)
+        internal static void Attach(Control target,Func<bool> ready,Action<string[]> receive,Func<System.Drawing.Point,bool> acceptsPosition=null)
         {
             target.AllowDrop=true;
             DragEventHandler offer=(s,e)=>{
-                e.Effect=ready()&&e.Data!=null&&e.Data.GetDataPresent(DataFormats.FileDrop,false)
+                e.Effect=ready()&&(acceptsPosition==null||acceptsPosition(new System.Drawing.Point(e.X,e.Y)))&&
+                    e.Data!=null&&e.Data.GetDataPresent(DataFormats.FileDrop,false)
                     ?e.AllowedEffect&DragDropEffects.Copy:DragDropEffects.None;
             };
             target.DragEnter+=offer;
@@ -68,7 +69,8 @@ namespace HexMapEditor
         void AttachMapDrop()
         {
             foreach(var target in new Control[]{this,canvas,shellToolbar,quickStrip})
-                MapDrop.Attach(target,ReadyForDrop,OpenDroppedProjects);
+                MapDrop.Attach(target,ReadyForDrop,OpenDroppedProjects,point=>
+                    !cellDescription.Visible||!cellDescription.RectangleToScreen(cellDescription.ClientRectangle).Contains(point));
         }
         internal void OpenDroppedProjects(string[] paths)
         {

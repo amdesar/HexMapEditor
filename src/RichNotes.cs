@@ -285,6 +285,10 @@ namespace HexMapEditor
             Button(tools,"▧−","Zmniejsz zaznaczony obraz",()=>ResizeImage(.8));
             Button(tools,"▧+","Powiększ zaznaczony obraz",()=>ResizeImage(1.25));
             Box.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent,new MouseButtonEventHandler(SelectImage));
+            Box.AllowDrop = true;
+            Box.PreviewDragEnter += OfferImageDrop;
+            Box.PreviewDragOver += OfferImageDrop;
+            Box.PreviewDrop += ReceiveImageDrop;
             Box.AcceptsTab = true; Box.VerticalScrollBarVisibility = ScrollBarVisibility.Auto; Box.IsUndoEnabled = false; Box.Background = dock.Background; Box.Foreground = Brushes.WhiteSmoke; Box.BorderBrush = Brushes.Gray; Box.Document = NoteCodec.FromPlain("");
             lastValid = NoteCodec.Write(Box.Document);
             Box.TextChanged += (s, e) => { if (!loading) Notify("typing"); };
@@ -684,10 +688,45 @@ namespace HexMapEditor
             {
                 var path=ImagePathRequested==null?null:ImagePathRequested();
                 if(path==null)return;
-                if(new FileInfo(path).Length>NoteImages.MaxSourceBytes)throw new ImageBudgetException("Zakodowane źródło obrazu może mieć najwyżej 8 MiB.");
-                InsertImage(NoteImages.FromBytes(File.ReadAllBytes(path)));
+                InsertImage(ReadImageFile(path));
             }
             catch(Exception ex){if(Error!=null)Error(ex.Message);}
+        }
+        static RichNode ReadImageFile(string path)
+        {
+            return NoteImages.FromBytes(GraphicSources.ReadFile(path,NoteImages.MaxSourceBytes));
+        }
+        internal static bool SupportsImageDrop(string[] paths)
+        {
+            if(paths==null||paths.Length!=1||String.IsNullOrEmpty(paths[0]))return false;
+            string path=paths[0];
+            if(path.Length<4||path[1]!=':'||(path[2]!='\\'&&path[2]!='/')||path.IndexOfAny(Path.GetInvalidPathChars())>=0)return false;
+            string extension=Path.GetExtension(path).ToLowerInvariant();
+            return extension==".png"||extension==".jpg"||extension==".jpeg";
+        }
+        void OfferImageDrop(object sender,DragEventArgs e)
+        {
+            if(!e.Data.GetDataPresent(DataFormats.FileDrop,false))return;
+            e.Handled=true;
+            var files=e.Data.GetData(DataFormats.FileDrop,false) as string[];
+            e.Effects=Enabled&&!Box.IsReadOnly&&SupportsImageDrop(files)?e.AllowedEffects&DragDropEffects.Copy:DragDropEffects.None;
+        }
+        void ReceiveImageDrop(object sender,DragEventArgs e)
+        {
+            OfferImageDrop(sender,e);
+            if(!e.Handled||e.Effects!=DragDropEffects.Copy)return;
+            var files=(string[])e.Data.GetData(DataFormats.FileDrop,false);
+            try { DropImage(files,Box.GetPositionFromPoint(e.GetPosition(Box),true)); }
+            catch(Exception ex){if(Error!=null)Error(ex.Message);}
+        }
+        internal void DropImage(string[] files,TextPointer at)
+        {
+            if(!Enabled||Box.IsReadOnly||!SupportsImageDrop(files))return;
+            var image=ReadImageFile(files[0]);
+            if(BreakHistoryGroup!=null)BreakHistoryGroup();
+            if(at!=null)Box.Selection.Select(at,at);
+            Box.Focus();
+            InsertImage(image);
         }
         internal void InsertImage(RichNode node)
         {

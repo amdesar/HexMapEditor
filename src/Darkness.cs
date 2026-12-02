@@ -33,7 +33,7 @@ namespace HexMapEditor
         bool EffectiveDarkness(int index){return map.Cells[index].Darkness&&!LitCells().Contains(index);}
         bool CellMasked(int index){return index>=0&&((!previewWithoutFog&&map.Cells[index].Fog)||(!hideDarkness&&EffectiveDarkness(index)));}
         double MaskVisible(RectangleF bounds){return FogVisibility.VisibleFraction(map,bounds,CellMasked);}
-        void DrawDarkness(Graphics g,Rectangle clip,PointF origin,float zoom,bool export)
+        void DrawDarkness(Graphics g,Rectangle clip,PointF origin,float zoom,bool export,ExportTiles exportTiles)
         {
             if(hideDarkness)return;
             for(int i=0;i<map.Cells.Count;i++)
@@ -45,7 +45,7 @@ namespace HexMapEditor
                 {
                     var fill=map.Cells[i].DarkFill;
                     if(lowQuality&&!export){using(var simple=new SolidBrush(RepresentativeColors.Get(fill.Color,fill.Graphic,fill.Gradient,map.Orientation=="FlatTop")))g.FillPath(simple,path);}
-                    else if(fill.Graphic!=null)DrawTerrainTexture(g,path,center,radius,fill.Graphic);
+                    else if(fill.Graphic!=null)DrawTerrainTexture(g,path,center,radius,fill.Graphic,exportTiles);
                     else if(fill.Gradient!=null)GradientRules.Fill(g,path,fill.Gradient);
                     else using(var b=new SolidBrush(ColorTranslator.FromHtml(fill.Color)))g.FillPath(b,path);
                     using(var p=new Pen(Color.FromArgb(135,19,23,30),1.2f))g.DrawPath(p,path);

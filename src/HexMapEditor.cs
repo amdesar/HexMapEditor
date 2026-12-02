@@ -29,7 +29,7 @@ namespace HexMapEditor
         }
         static void EnsureDirectories(string root, string maps)
         {
-            foreach (string folder in new[] { "Backgrounds", "Terrains", "Presets", Path.Combine("Terrains", "Metadata"), "Icons", "Objects", Path.Combine("Objects", "States"), Path.Combine("Exports", "Images"), Path.Combine("Exports", "Text") })
+            foreach (string folder in new[] { "Backgrounds", "Terrains", "Presets", Path.Combine("Terrains", "Metadata"), "Icons", "Objects", Path.Combine("Objects", "States"), Path.Combine("Exports", "Maps"), Path.Combine("Exports", "Images"), Path.Combine("Exports", "Text") })
                 Directory.CreateDirectory(Path.Combine(root, folder));
             Directory.CreateDirectory(maps);
         }
@@ -186,7 +186,7 @@ namespace HexMapEditor
         PointF panOrigin;
         PointF pan = new PointF(500, 340);
         float scale = 1f;
-        const float BaseRadius = 28f;
+        internal const float BaseRadius = 28f;
         internal static string Version {get{return AppVersion;}}
         const string AppVersion = ReleaseMetadata.Version;
         string editorCellId;
@@ -719,7 +719,7 @@ namespace HexMapEditor
             DrawBrushPreview(e.Graphics); DrawInk(e.Graphics);
         }
 
-        void DrawMapLayers(Graphics graphics,Rectangle viewport,Rectangle clip,PointF origin,float zoom,bool export)
+        void DrawMapLayers(Graphics graphics,Rectangle viewport,Rectangle clip,PointF origin,float zoom,bool export,ExportTiles exportTiles=null)
         {
             var preview=export?null:EraserPreview;
             bool simpleQuality=lowQuality&&!export;
@@ -739,7 +739,7 @@ namespace HexMapEditor
                     if(!hideTerrain&&simpleQuality){using(var simple=new SolidBrush(RepresentativeColors.Get(cell.Color,cell.Texture,cell.Gradient,map.Orientation=="FlatTop")))graphics.FillPath(simple,path);}
                     if(!hideTerrain&&!simpleQuality&&cell.Gradient!=null)GradientRules.Fill(graphics,path,cell.Gradient);
                     if (!hideTerrain && !simpleQuality && cell.Texture != null)
-                        DrawTerrainTexture(graphics, path, c, BaseRadius * zoom, cell.Texture);
+                        DrawTerrainTexture(graphics, path, c, BaseRadius * zoom, cell.Texture,exportTiles);
                     if (!hideIcons) DrawCellIcon(graphics, cell, c, zoom);
                     if (map.LabelMode == "InCells") CellLabels.Draw(graphics, Coordinate(i), c, BaseRadius * zoom, zoom, viewport);
                     if (!(preview==null?CellMasked(i):EraserDrawingMask(i))) graphics.DrawPath(pen, path);
@@ -757,11 +757,11 @@ namespace HexMapEditor
                 }
             }
             if (!hideObjects) DrawObjects(graphics,origin,zoom,export);
-            DrawDarkness(graphics,clip,origin,zoom,export);
-            DrawFog(graphics,clip,origin,zoom,export);
+            DrawDarkness(graphics,clip,origin,zoom,export,exportTiles);
+            DrawFog(graphics,clip,origin,zoom,export,exportTiles);
         }
 
-        void DrawFog(Graphics graphics, Rectangle clip,PointF origin,float zoom,bool export)
+        void DrawFog(Graphics graphics, Rectangle clip,PointF origin,float zoom,bool export,ExportTiles exportTiles)
         {
             if (previewWithoutFog) return;
             var preview=export?null:EraserPreview;
@@ -774,7 +774,7 @@ namespace HexMapEditor
                 {
                     var fill = map.Cells[i].FogFill;
                     if(lowQuality&&!export){using(var simple=new SolidBrush(RepresentativeColors.Get(fill.Color,fill.Graphic,fill.Gradient,map.Orientation=="FlatTop")))graphics.FillPath(simple,path);}
-                    else if (fill.Graphic != null) DrawTerrainTexture(graphics, path, center, radius, fill.Graphic);
+                    else if (fill.Graphic != null) DrawTerrainTexture(graphics, path, center, radius, fill.Graphic,exportTiles);
                     else if(fill.Gradient!=null)GradientRules.Fill(graphics,path,fill.Gradient);
                     else using (var brush = new SolidBrush(ColorTranslator.FromHtml(fill.Color))) graphics.FillPath(brush, path);
                     using (var pen = new Pen(!export&&i == selected ? ChoiceStyle.ActiveBorder : Color.FromArgb(135,19,23,30), !export&&i == selected ? 2.4f : 1.2f)) graphics.DrawPath(pen,path);

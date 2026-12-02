@@ -71,12 +71,23 @@ namespace HexMapEditor
             using(var writer=new PdfReportWriter())
             {
                 writer.document.Info.Title=report.Title;
-                foreach(var block in report.Blocks())
+                var blocks=report.Blocks().ToList();
+                for(int i=0;i<blocks.Count;i++)
                 {
-                    if(block.Kind=="paragraph"&&block.Children.Count==1&&block.Children[0].Bold&&
-                        block.Children[0].Size>=19&&writer.position+48>PageHeight-Margin)
-                        writer.EndPage();
-                    foreach(var band in writer.Layout(block,ContentsWidth))writer.Place(band);
+                    var block=blocks[i];
+                    var bands=writer.Layout(block,ContentsWidth);
+                    if(block.Kind=="report-heading")
+                    {
+                        var title=bands.ToList();
+                        double firstContent=block.Bold?writer.Layout(blocks[i+1],ContentsWidth).First().Height:0;
+                        double gap=block.Marker=="separator"?12:0;
+                        if(writer.graphics!=null&&writer.position+gap+title.Sum(b=>b.Height)+firstContent>PageHeight-Margin)
+                            writer.EndPage();
+                        if(gap!=0&&writer.graphics!=null)
+                            writer.Place(new Band(gap,(g,x,y)=>g.DrawLine(TableEdge,x,y+3,x+ContentsWidth,y+3)));
+                        bands=title;
+                    }
+                    foreach(var band in bands)writer.Place(band);
                 }
                 writer.EndPage();
                 writer.document.Save(path);

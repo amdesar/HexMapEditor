@@ -57,15 +57,15 @@ namespace HexMapEditor
             var copy = asset.Copy(); copy.Seal();
             if (copy.Id != asset.Id) throw new InvalidDataException("Parametry grafiki nie odpowiadają identyfikatorowi.");
         }
-        internal static Bitmap Decode(GraphicDefinition asset, bool flat = false)
+        internal static Bitmap Decode(GraphicDefinition asset, bool flat = false, int resolution = Resolution)
         {
             Validate(asset);
             using (var source = GraphicSources.Decode(asset.Source))
             {
-                var result = new Bitmap(Resolution, Resolution);
+                var result = new Bitmap(resolution, resolution);
                 try
                 {
-                    using (var g = Graphics.FromImage(result)) CropMath.Draw(g, source, flat ? asset.Flat : asset.Pointy, new RectangleF(0, 0, Resolution, Resolution));
+                    using (var g = Graphics.FromImage(result)) CropMath.Draw(g, source, flat ? asset.Flat : asset.Pointy, new RectangleF(0, 0, resolution, resolution));
                     return result;
                 }
                 catch { result.Dispose(); throw; }
@@ -113,6 +113,41 @@ namespace HexMapEditor
             finally { g.Restore(state); }
         }
     }
+
+    internal sealed class ExportTiles : IDisposable
+    {
+        readonly int resolution,capacity;
+        readonly bool flat;
+        readonly Dictionary<string,Bitmap> images=new Dictionary<string,Bitmap>();
+        readonly LinkedList<string> uses=new LinkedList<string>();
+        internal ExportTiles(int resolution,bool flat)
+        {
+            this.resolution=resolution;
+            this.flat=flat;
+            capacity=Math.Max(1,Math.Min(GraphicLimits.TileCacheEntries,(32*1024*1024)/(4*resolution*resolution)));
+        }
+        internal void Draw(Graphics g,GraphicsPath mask,RectangleF square,GraphicDefinition asset)
+        {
+            Bitmap bitmap;
+            if(!images.TryGetValue(asset.Id,out bitmap))
+            {
+                if(images.Count==capacity)
+                {
+                    string oldest=uses.First.Value;
+                    images[oldest].Dispose();images.Remove(oldest);uses.RemoveFirst();
+                }
+                images.Add(asset.Id,bitmap=TerrainTextures.Decode(asset,flat,resolution));
+            }
+            else uses.Remove(asset.Id);
+            uses.AddLast(asset.Id);
+            TerrainTextures.Draw(g,mask,bitmap,square);
+        }
+        public void Dispose()
+        {
+            foreach(var bitmap in images.Values)bitmap.Dispose();
+        }
+    }
+
     public sealed partial class MainWindow
     {
         readonly Dictionary<string, Bitmap> terrainBitmaps = new Dictionary<string, Bitmap>();
@@ -123,8 +158,10 @@ namespace HexMapEditor
             foreach (var bitmap in terrainBitmaps.Values) bitmap.Dispose();
             terrainBitmaps.Clear(); terrainBitmapUses.Clear();
         }
-        void DrawTerrainTexture(Graphics g, GraphicsPath mask, PointF center, float radius, GraphicDefinition asset)
+        void DrawTerrainTexture(Graphics g, GraphicsPath mask, PointF center, float radius, GraphicDefinition asset, ExportTiles exportTiles=null)
         {
+            var square=new RectangleF(center.X-radius,center.Y-radius,radius*2,radius*2);
+            if(exportTiles!=null){exportTiles.Draw(g,mask,square,asset);return;}
             string key = asset.Id + ":" + map.Orientation;
             Bitmap bitmap;
             if (!terrainBitmaps.TryGetValue(key, out bitmap))
@@ -137,7 +174,7 @@ namespace HexMapEditor
                 terrainBitmaps.Add(key, bitmap = TerrainTextures.Decode(asset, map.Orientation == "FlatTop"));
             }
             terrainBitmapUses[key] = ++terrainBitmapClock;
-            TerrainTextures.Draw(g, mask, bitmap, new RectangleF(center.X - radius, center.Y - radius, radius * 2, radius * 2));
+            TerrainTextures.Draw(g, mask, bitmap, square);
         }
         void CheckTextureBudget(IEnumerable<GraphicDefinition> added)
         {

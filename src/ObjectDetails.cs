@@ -36,7 +36,34 @@ namespace HexMapEditor
             number.EditFinished+=(s,e)=>{commandTarget=number;EndObjectPropertyEdit();if(beforeUndo!=null&&(e.Cancelled||!e.Changed)){foreach(var a in undo.TakeWhile(a=>!beforeUndo.Contains(a)).ToArray())ApplyAction(a,false);undo.Clear();foreach(var a in beforeUndo.Reverse())undo.Push(a);redo.Clear();foreach(var a in beforeRedo.Reverse())redo.Push(a);dirty=savedState.CheckAll(map);}beforeUndo=null;beforeRedo=null;UpdateUI();};
         }
         void ClearIconMaterial(){activeIcon=null;iconMaterial=false;objectMaterial=false;noMaterial=true;UpdateMaterialIndicator();canvas.Invalidate();}
-        void UpdateBrushAvailability(){if(shapePicker==null)return;bool applicable=currentTool==EditorTool.FogBrush||currentTool==EditorTool.DarkBrush||currentTool==EditorTool.Brush&&!objectMaterial&&!noMaterial;shapePicker.Enabled=applicable;sizePicker.Enabled=applicable&&brushShape!=BrushShape.Point;heightPicker.Enabled=applicable;rotationPicker.Visible=apexPicker.Visible=shapePicker.Visible=sizePicker.Visible=heightPicker.Visible=fillPicker.Visible=applicable;rotationPicker.Enabled=applicable&&brushShape!=BrushShape.Point&&brushShape!=BrushShape.Circle;apexPicker.Visible=applicable&&brushShape==BrushShape.Triangle;heightPicker.Visible=applicable&&brushShape==BrushShape.Rectangle;fillPicker.Enabled=applicable&&brushShape!=BrushShape.Point&&brushShape!=BrushShape.Line&&brushShape!=BrushShape.Horizontal&&brushShape!=BrushShape.Vertical;if(shapeCaption!=null)shapeCaption.Visible=applicable;if(sizeCaption!=null){sizeCaption.Visible=rotationCaption.Visible=applicable;sizeCaption.Text=brushShape==BrushShape.Rectangle?"A":"Rozm.";secondCaption.Text=brushShape==BrushShape.Triangle?"Kąt":"B";secondCaption.Visible=applicable&&(brushShape==BrushShape.Triangle||brushShape==BrushShape.Rectangle);}if(leftSections!=null)leftSections.RowStyles[0].Height=applicable?MaxToolSection:(currentTool==EditorTool.Stylus||currentTool==EditorTool.Eraser?176:112);LayoutLeftSections();UpdateInkSettings();}
+        void UpdateBrushAvailability()
+        {
+            if(shapePicker==null)return;
+            bool applicable=currentTool==EditorTool.FogBrush||currentTool==EditorTool.DarkBrush||
+                currentTool==EditorTool.Brush&&!objectMaterial;
+            shapePicker.Enabled=applicable;
+            sizePicker.Enabled=applicable&&brushShape!=BrushShape.Point;
+            heightPicker.Enabled=applicable;
+            shapePicker.Visible=sizePicker.Visible=rotationPicker.Visible=fillPicker.Visible=applicable;
+            rotationPicker.Enabled=applicable&&brushShape!=BrushShape.Point&&brushShape!=BrushShape.Circle;
+            apexPicker.Visible=applicable&&brushShape==BrushShape.Triangle;
+            heightPicker.Visible=applicable&&brushShape==BrushShape.Rectangle;
+            fillPicker.Enabled=applicable&&brushShape!=BrushShape.Point&&brushShape!=BrushShape.Line&&
+                brushShape!=BrushShape.Horizontal&&brushShape!=BrushShape.Vertical;
+            if(shapeCaption!=null)shapeCaption.Visible=applicable;
+            if(sizeCaption!=null)
+            {
+                sizeCaption.Visible=rotationCaption.Visible=applicable;
+                sizeCaption.Text=brushShape==BrushShape.Rectangle?"A":"Rozm.";
+                secondCaption.Text=brushShape==BrushShape.Triangle?"Kąt":"B";
+                secondCaption.Visible=applicable&&(brushShape==BrushShape.Rectangle||brushShape==BrushShape.Triangle);
+            }
+            if(leftSections!=null)
+                leftSections.RowStyles[0].Height=applicable?MaxToolSection:
+                    currentTool==EditorTool.Stylus?176:currentTool==EditorTool.Eraser?148:112;
+            LayoutLeftSections();
+            UpdateInkSettings();
+        }
         TableLayoutPanel PropertyTable(Control parent){var t=new TableLayoutPanel{ColumnCount=2,Padding=new Padding(4)};t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,111));t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));parent.Controls.Add(t);return t;}
         static void EnsurePropertyRows(TableLayoutPanel table,int row){while(table.RowStyles.Count<=row)table.RowStyles.Add(new RowStyle(SizeType.AutoSize));}
         void PropertyRow(TableLayoutPanel t,int row,string label,Control input){EnsurePropertyRows(t,row);SetDetailRowHeight(t,row,36);t.Controls.Add(new Label{Text=label,AutoSize=true,Anchor=AnchorStyles.Left},0,row);input.Dock=DockStyle.Fill;input.Margin=new Padding(4,3,4,3);input.MinimumSize=new Size(0,26);input.AccessibleName="Obiekt/grupa: "+label;t.Controls.Add(input,1,row);}

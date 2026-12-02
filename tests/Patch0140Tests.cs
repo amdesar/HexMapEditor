@@ -150,14 +150,14 @@ namespace HexMapEditor.Tests
             Check(MainWindow.ReadProjectData(P("copy.hexmap")).Cells[0].RichDescription==map.Cells[0].RichDescription,"Copy not readable");
             foreach(bool includeMap in new[]{true,false})
             {
-                string path=P(includeMap?"map.zip":"graphics.zip");var warnings=new List<string>();
-                new ExportDestination(path,false).Write(temp=>warnings=ProjectExport.Archive(temp,map,"Mapa.hexmap",includeMap?known:null,P("OtherLibrary")));
+                string path=P(includeMap?"map.zip":"graphics.zip");ProjectExport.ArchiveResult result=null;
+                new ExportDestination(path,false).Write(temp=>result=ProjectExport.Archive(temp,map,"Mapa.hexmap",includeMap?known:null,P("OtherLibrary")));
                 using(var stream=File.OpenRead(path))using(var archive=new ZipArchive(stream,ZipArchiveMode.Read))
                 {
                     Check((archive.GetEntry("Mapa.hexmap")!=null)==includeMap,"Incorrect Map+ZIP contents");
                     var entries=archive.Entries.Where(e=>e.FullName.StartsWith("Library/")&&e.Length>0).ToArray();
                     Check(entries.Length==5&&entries.Count(e=>e.FullName.StartsWith("Library/Terrains/"))==2&&entries.All(e=>!e.FullName.Contains("Niewylosowany")),"Packaged unused, missing or duplicated graphics");
-                    Check(warnings.Count==2&&entries.Count(e=>e.FullName.Contains("-gotowy"))==2,"Prepared PNGs should be clearly identified");
+                    Check(result.Warnings.Count==2&&entries.Count(e=>e.FullName.Contains("-gotowy"))==2,"Prepared PNGs should be clearly identified");
                 }
             }
             var report=new HexReport(map,HexReportFields.Description,true);
@@ -243,7 +243,7 @@ namespace HexMapEditor.Tests
             string path=FixtureFile(200,flat?"FlatTop":"PointyTop");
             using(var window=new MainWindow(MainWindow.ReadProjectData(path),path,false,null))
             {
-                var geometry=(ImageExportGeometry)Call(window,"ExportGeometry",MapImageFrame.Map,ImageExportGeometry.DefaultHexPixels);
+                var geometry=(ImageExportGeometry)Call(window,"ExportGeometry",MapImageFrame.Map,32);
                 var timer=Stopwatch.StartNew();
                 string output=P(name+(png?".png":".jpg"));
                 new ExportDestination(output,false).Write(file=>Call(window,"WriteMapImage",file,geometry,png,true));

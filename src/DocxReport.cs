@@ -131,8 +131,13 @@ namespace HexMapEditor
         {
             string alignment=node.Alignment=="Justify"?"both":(node.Alignment??"Left").ToLowerInvariant();
             var properties=new XElement(W+"pPr",
+                node.Kind=="report-heading"&&node.Bold?new XElement(W+"keepNext"):null,
+                node.Kind=="report-heading"?new XElement(W+"keepLines"):null,
                 list==0?null:new XElement(W+"numPr",Value("ilvl",0),Value("numId",list)),
-                new XElement(W+"spacing",new XAttribute(W+"after",85)),
+                node.Kind=="report-heading"&&node.Marker=="separator"?
+                    new XElement(W+"pBdr",new XElement(W+"top",new XAttribute(W+"val","single"),new XAttribute(W+"sz",4),
+                        new XAttribute(W+"space",4),new XAttribute(W+"color","AAB4BF"))):null,
+                new XElement(W+"spacing",new XAttribute(W+"before",node.Kind=="report-heading"?150:0),new XAttribute(W+"after",85)),
                 indent==0||list!=0?null:new XElement(W+"ind",new XAttribute(W+"left",indent*320)),Value("jc",alignment));
             var paragraph=new XElement(W+"p",properties);
             foreach(var child in node.Children)

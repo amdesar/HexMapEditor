@@ -154,6 +154,15 @@ namespace HexMapEditor
             EndCanvasGesture(true); textHistory.BreakGroups();
             var action = new EditAction { Label = "Zmiana rozmiaru", BeforeResize = ResizeState.Capture(map), AfterResize = state };
             var geometry=new MapData {Orientation=map.Orientation,RowParity=state.RowParity,ColumnParity=state.ColumnParity};action.Objects=TransformObjects(geometry,state.ShiftColumns,state.ShiftRows);
+            var original=BrushGeometry.Center(map,0,0);
+            var shifted=BrushGeometry.Center(geometry,state.ShiftColumns,state.ShiftRows);
+            float dx=shifted.X-original.X,dy=shifted.Y-original.Y;
+            if((dx!=0||dy!=0)&&map.Ink.Count!=0)
+            {
+                action.BeforeInk=new List<InkStroke>(map.Ink);
+                action.AfterInk=map.Ink.Select(stroke=>InkGeometry.Translate(stroke,dx,dy)).ToList();
+                InkGeometry.Validate(action.AfterInk);
+            }
             ApplyAction(action, true); PushAction(action); MarkDirty();
         }
     }

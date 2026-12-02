@@ -34,8 +34,8 @@ namespace HexMapEditor
         }
         internal static IEnumerable<KeyValuePair<string,string>> LibraryFolders()
         {
-            string[] names={"Presety terenów","Grafiki terenów","Ikony","Obiekty","Stany obiektów","Tła","Mapy","Eksport obrazów","Eksport tekstu"};
-            string[] paths={"Presets","Terrains","Icons","Objects",@"Objects\States","Backgrounds","Hexmaps",@"Exports\Images",@"Exports\Text"};
+            string[] names={"Presety terenów","Grafiki terenów","Ikony","Obiekty","Stany obiektów","Tła","Mapy","Eksport map","Eksport obrazów","Eksport tekstu"};
+            string[] paths={"Presets","Terrains","Icons","Objects",@"Objects\States","Backgrounds","Hexmaps",@"Exports\Maps",@"Exports\Images",@"Exports\Text"};
             for(int i=0;i<names.Length;i++)yield return new KeyValuePair<string,string>(names[i],paths[i]);
         }
         void OpenLibraryFolder(string relative)

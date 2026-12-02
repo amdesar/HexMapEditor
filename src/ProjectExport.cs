@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
@@ -50,14 +51,33 @@ namespace HexMapEditor
 
     internal static class ProjectExport
     {
-        internal static List<string> Archive(string path,MapData map,string mapName,byte[] serializedMap,string library)
+        internal sealed class ArchiveResult
+        {
+            internal int Originals,Factory,Rendered,Missing;
+            internal readonly List<string> Warnings=new List<string>();
+            internal string Summary
+            {
+                get{return String.Format("Oryginały: {0} · fabryczne: {1} · gotowe: {2} · brak: {3}\r\nSzczegóły: Grafiki.txt",Originals,Factory,Rendered,Missing);}
+            }
+        }
+
+        internal static ArchiveResult Archive(string path,MapData map,string mapName,byte[] serializedMap,string library)
         {
             string ignored;
             var icons=ReadLocal(()=>IconLibrary.Load(System.IO.Path.Combine(library,"Icons"),out ignored,false))
                 .ToLookup(item=>item.Asset.Id,item=>item.Asset);
             var objects=ReadLocal(()=>ObjectLibrary.Load(System.IO.Path.Combine(library,"Objects"),out ignored,false))
                 .ToLookup(item=>item.Asset.Id,item=>item.Asset);
-            var warnings=new List<string>();
+            var factoryIcons=StarterSets.Icons().ToDictionary(item=>item.Id,item=>item.Asset.Id);
+            var factoryObjects=StarterSets.Objects().ToDictionary(item=>item.Id,item=>item.Asset.Id);
+            Func<MapGraphic,bool> factory=item=>{
+                string assetId;
+                return item.Square!=null&&item.LibraryEntryId!=null&&
+                    (item.Category==ImportCategory.Icons?factoryIcons:factoryObjects).TryGetValue(item.LibraryEntryId,out assetId)&&
+                    assetId==item.Square.Id;
+            };
+            var result=new ArchiveResult();
+            var details=new List<string>();
             var written=new HashSet<string>();
             var occupied=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             using(var file=new FileStream(path,FileMode.Truncate))
@@ -65,43 +85,50 @@ namespace HexMapEditor
             {
                 if(serializedMap!=null)WriteEntry(zip,mapName,serializedMap,CompressionLevel.Optimal);
                 foreach(var category in FolderImport.Categories)zip.CreateEntry("Library/"+category+"/");
-                foreach(var item in OpenMapGraphics.Applied(map,true).GroupBy(entry=>entry.Category+"\n"+entry.Key).Select(group=>group.First()))
+                foreach(var item in OpenMapGraphics.Applied(map,true).GroupBy(entry=>entry.Category+"\n"+entry.Key)
+                    .Select(group=>group.FirstOrDefault(factory)??group.First()))
                 {
+                    bool builtIn=factory(item);
                     var source=item.Terrain!=null?item.Terrain.Source:item.Background!=null?item.Background.Source:item.Square.LibrarySource;
-                    if(item.Square!=null&&source==null)
+                    if(item.Square!=null&&source==null&&!builtIn)
                         source=LocalOriginal(item.Category==ImportCategory.Icons?icons[item.Square.Id]:objects[item.Square.Id]);
                     string description=FolderImportDialog.CategoryName(item.Category)+" — "+item.Name;
                     byte[] data=null;
                     bool rendered=false;
                     try
                     {
-                        if(source!=null)
+                        if(builtIn)data=Convert.FromBase64String(item.Square.Png);
+                        else if(source!=null)
                         {
                             data=Convert.FromBase64String(source.Data);
                             if(GraphicSources.Id(data)!=source.Id)throw new InvalidDataException("Treść źródła się zmieniła.");
                         }
                     }
-                    catch(Exception error) { data=null;warnings.Add(description+": "+error.Message); }
+                    catch(FormatException error){data=null;result.Warnings.Add(description+": "+error.Message);}
+                    catch(InvalidDataException error){data=null;result.Warnings.Add(description+": "+error.Message);}
                     if(data==null&&item.Square!=null)
                     {
                         data=Convert.FromBase64String(item.Square.Png);rendered=true;
-                        warnings.Add(description+": dołączono gotowy obraz PNG. Pełne źródło nie jest dostępne.");
+                        result.Warnings.Add(description+": dołączono gotowy obraz PNG. Pełne źródło nie jest dostępne.");
                     }
-                    if(data==null){warnings.Add(description+": brak źródła.");continue;}
+                    if(data==null){result.Missing++;result.Warnings.Add(description+": brak źródła.");continue;}
                     string id=GraphicSources.Id(data);
                     if(!written.Add(item.Category+"\n"+id))continue;
-                    string stem=PresetFiles.Shorten(PresetFiles.Stem(item.Name),100)+(rendered?"-gotowy":"-original");
+                    string stem=PresetFiles.Shorten(PresetFiles.Stem(item.Name),100)+(builtIn?"-fabryczna":rendered?"-gotowy":"-original");
                     string extension=LibraryImageStore.Extension(data),prefix="Library/"+item.Category+"/";
                     string filename=prefix+stem+extension;
                     for(int suffix=2;!occupied.Add(filename);suffix++)filename=prefix+stem+"-"+suffix+extension;
                     WriteEntry(zip,filename,data,CompressionLevel.NoCompression);
+                    if(builtIn){result.Factory++;details.Add(description+": Grafika fabryczna (PNG).");}
+                    else if(rendered)result.Rendered++;
+                    else result.Originals++;
                 }
                 string text="Paczka grafik zastosowanych w dokumencie. Folder Library zawiera obrazy do ręcznego importu.\r\n"+
                     "Mapę można otworzyć niezależnie od zawartości folderu. Kadry i efekty są zapisane w mapie.\r\n"+
-                    "Liczba dołączonych grafik: "+written.Count+"\r\n\r\n"+String.Join("\r\n",warnings.Distinct());
+                    "Liczba dołączonych grafik: "+written.Count+"\r\n\r\n"+String.Join("\r\n",details.Concat(result.Warnings).Distinct());
                 WriteEntry(zip,"Grafiki.txt",Encoding.UTF8.GetBytes(text),CompressionLevel.Optimal);
             }
-            return warnings.Distinct().ToList();
+            return result;
         }
 
         static IEnumerable<T> ReadLocal<T>(Func<IEnumerable<T>> load)
@@ -119,6 +146,49 @@ namespace HexMapEditor
         internal static void WriteEntry(ZipArchive zip,string name,byte[] bytes,CompressionLevel level)
         {
             using(var entry=zip.CreateEntry(name,level).Open())entry.Write(bytes,0,bytes.Length);
+        }
+    }
+
+    internal sealed class ExportResultDialog : DarkForm
+    {
+        internal ExportResultDialog(string kind,string path,string summary)
+        {
+            Text="Eksport zakończony";ClientSize=new Size(448,summary==null?134:174);
+            Font=new Font("Segoe UI",9);FormBorderStyle=FormBorderStyle.FixedDialog;
+            StartPosition=FormStartPosition.CenterParent;MaximizeBox=MinimizeBox=false;
+            var body=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(14),ColumnCount=1,RowCount=summary==null?3:4};
+            Controls.Add(body);
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute,26));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute,31));
+            body.Controls.Add(new Label{Text="Poprawnie wyeksportowano: "+kind,Dock=DockStyle.Fill,UseMnemonic=false},0,0);
+            var file=new Label{Text=Path.GetFileName(path),Dock=DockStyle.Fill,AutoEllipsis=true,UseMnemonic=false,AccessibleDescription=path};
+            var tip=new ToolTip();tip.SetToolTip(file,path);Disposed+=(s,e)=>tip.Dispose();
+            body.Controls.Add(file,0,1);
+            if(summary!=null)
+            {
+                body.RowStyles.Add(new RowStyle(SizeType.Absolute,40));
+                body.Controls.Add(new Label{Text=summary,Dock=DockStyle.Fill},0,2);
+            }
+            var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};
+            body.Controls.Add(actions,0,body.RowCount-1);
+            var open=new EditorButton{Text="Otwórz plik",Width=118,Height=32};
+            ChoiceStyle.Apply(open,true);
+            var folder=new EditorButton{Text="Otwórz folder",Width=118,Height=32,
+                BackColor=Color.FromArgb(86,57,32),ForeColor=Color.FromArgb(255,215,164)};
+            folder.FlatAppearance.BorderColor=Color.FromArgb(208,135,65);
+            folder.FlatAppearance.MouseOverBackColor=Color.FromArgb(114,72,37);
+            folder.FlatAppearance.MouseDownBackColor=Color.FromArgb(135,80,40);
+            var close=new EditorButton{Text="Zamknij",Width=118,Height=32,Destructive=true,DialogResult=DialogResult.Cancel};
+            actions.Controls.AddRange(new Control[]{open,folder,close});
+            CancelButton=close;
+            open.Click+=(s,e)=>Open(path);
+            folder.Click+=(s,e)=>Open(Path.GetDirectoryName(path));
+        }
+
+        void Open(string path)
+        {
+            try{using(var started=Process.Start(new ProcessStartInfo(path){UseShellExecute=true,Verb="open"})){}}
+            catch(Exception error){MessageBox.Show(this,error.Message,"Nie można otworzyć",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
         }
     }
 
@@ -144,6 +214,7 @@ namespace HexMapEditor
 
         ExportDestination ChooseExport(string title,string extension,string folder,string description)
         {
+            Directory.CreateDirectory(folder);
             using(var dialog=new SaveFileDialog { Title=title,Filter=description+" (*."+extension+")|*."+extension,
                 DefaultExt=extension,AddExtension=true,OverwritePrompt=false,RestoreDirectory=true,
                 InitialDirectory=Directory.Exists(folder)?folder:null,FileName=PresetFiles.Stem(map.Name)+"."+extension })
@@ -159,6 +230,11 @@ namespace HexMapEditor
                 return new ExportDestination(path,existing);
             }
         }
+        void ExportSucceeded(string kind,string path,string summary=null)
+        {
+            statusLabel.Text="Zakończono eksport: "+path;
+            using(var dialog=new ExportResultDialog(kind,path,summary))RunModal(()=>dialog.ShowDialog(this));
+        }
 
         void RunExport(Action export)
         {
@@ -169,18 +245,18 @@ namespace HexMapEditor
         void ExportProject(bool archive,bool includeMap)
         {
             RunExport(()=>{
-                var destination=ChooseExport("Eksport projektu",archive?"zip":"hexmap",LibraryPaths.Hexmaps,archive?"Archiwum ZIP":"Mapa HexMapEditor");
+                var destination=ChooseExport("Eksport projektu",archive?"zip":"hexmap",
+                    Path.Combine(LibraryPaths.Root,"Exports",includeMap?"Maps":"Images"),archive?"Archiwum ZIP":"Mapa HexMapEditor");
                 if(destination==null)return;
                 var doc=activeDocument;
                 byte[] serialized=includeMap?PrepareProjectBytes(doc.Map,PresetsForSave(doc)):null;
-                List<string> warnings=null;
+                ProjectExport.ArchiveResult result=null;
                 destination.Write(temp=>{
-                    if(archive)warnings=ProjectExport.Archive(temp,doc.Map,ProjectFileName(doc.Map.Name),serialized,LibraryPaths.Root);
+                    if(archive)result=ProjectExport.Archive(temp,doc.Map,ProjectFileName(doc.Map.Name),serialized,LibraryPaths.Root);
                     else File.WriteAllBytes(temp,serialized);
                 });
-                statusLabel.Text="Zakończono eksport: "+destination.Path;
-                if(warnings!=null&&warnings.Count!=0)
-                    using(var report=new LibraryTextReport("Podsumowanie eksportu grafik",String.Join(Environment.NewLine,warnings)))RunModal(()=>report.ShowDialog(this));
+                ExportSucceeded(!archive?"Mapa (.hexmap)":includeMap?"Mapa i użyte grafiki (ZIP)":"Użyte grafiki (ZIP)",
+                    destination.Path,result==null?null:result.Summary);
             });
         }
     }

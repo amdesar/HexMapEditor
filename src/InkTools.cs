@@ -20,9 +20,10 @@ namespace HexMapEditor
         double inkCycleWorld;
         float pointerDpiFactor=1;
         double pointerPhase;Point? pointerLast;
-        float inkToolSize=5,inkGestureSize;
+        float inkToolSize=10,eraserToolSize=40,inkGestureSize;
+        float InkToolSizeFor(EditorTool tool){return tool==EditorTool.Eraser?eraserToolSize:inkToolSize;}
         int inkBasePointCost;
-        float InkWorldSize(){using(var g=canvas.CreateGraphics())return InkSizeMath.World(inkToolSize,scale,g.DpiX);}
+        float InkWorldSize(){using(var g=canvas.CreateGraphics())return InkSizeMath.World(InkToolSizeFor(gestureTool),scale,g.DpiX);}
         void ClearPointerContext(){pointerPhase=0;pointerLast=null;pointerActive=false;pointerTrail.Clear();pointerTimer.Stop();((InkCanvas)canvas).PointerHidden=false;canvas.Invalidate();}
         Point? inkCursor;
         sealed class PointerSample { internal Point Point;internal long Time;internal double Phase;internal GradientSampler Palette;internal Color Color; }
@@ -49,7 +50,7 @@ namespace HexMapEditor
                 if(!eraserTargets.HasFlag(EraserTargets.Ink)){MoveInk(e.Location);return true;}
             }
             InkGeometry.Validate(map.Ink);inkBasePointCost=map.Ink.Sum(s=>InkGeometry.PointCost(s));
-            inkCycleWorld=300.0*inkGestureSize/inkToolSize;inkBefore=new List<InkStroke>(map.Ink);map.Ink=new List<InkStroke>(map.Ink);if(gestureTool==EditorTool.Eraser)eraseGesture=new InkEraseGesture(inkGestureSize,inkBefore);MoveInk(e.Location);return true;
+        inkCycleWorld=300.0*inkGestureSize/InkToolSizeFor(gestureTool);inkBefore=new List<InkStroke>(map.Ink);map.Ink=new List<InkStroke>(map.Ink);if(gestureTool==EditorTool.Eraser)eraseGesture=new InkEraseGesture(inkGestureSize,inkBefore);MoveInk(e.Location);return true;
         }
         void MoveInk(Point point)
         {
@@ -147,7 +148,7 @@ namespace HexMapEditor
             if(inkHandoff!=null)ReleaseInkHandoff();
             if((currentTool==EditorTool.Eraser&&(!hideInk||(eraserTargets&~EraserTargets.Ink)!=0)||currentTool==EditorTool.Stylus&&!hideInk)&&inkCursor.HasValue&&!pointerActive)
             {
-                float r=inkToolSize*graphics.DpiX/96f/2;
+                float r=InkToolSizeFor(currentTool)*graphics.DpiX/96f/2;
                 var p=inkCursor.Value;
                 using(var edge=new Pen(Color.Black,3))graphics.DrawEllipse(edge,p.X-r,p.Y-r,2*r,2*r);
                 using(var pen=new Pen(Color.White,1.3f)){if(currentTool==EditorTool.Eraser)pen.DashStyle=DashStyle.Dash;graphics.DrawEllipse(pen,p.X-r,p.Y-r,2*r,2*r);}
