@@ -55,7 +55,7 @@ namespace HexMapEditor.Tests
                     PdfReport.Save(new HexReport(longMap,HexReportFields.Name|HexReportFields.Description,true),P("long.pdf"));
                     Console.WriteLine("documents PASS");return 0;
                 }
-                if(args[0]=="result")
+                if(args[0]=="result"||args[0]=="result-copy")
                 {
                     Application.EnableVisualStyles();
                     string folder=P(new String('x',105));Directory.CreateDirectory(folder);
@@ -72,6 +72,20 @@ namespace HexMapEditor.Tests
                             Math.Abs(actions.Left*2+actions.Width-controls.ClientSize.Width)>2||
                             !actions.Controls.Cast<Button>().Select(button=>button.Text).SequenceEqual(new[]{"Otwórz plik","Otwórz folder","Zamknij"}))
                             throw new InvalidDataException("Ścieżka, rozmiar, nazwa lub położenie akcji.");
+                        if(args[0]=="result-copy")
+                        {
+                            using(var control=new TextBox{Parent=controls,Text="Clipboard control E3"})
+                            {
+                                control.SelectAll();control.Copy();
+                                Console.WriteLine("Plain TextBox WM_COPY: "+(Clipboard.GetText()==control.Text));
+                            }
+                            field.Focus();field.SelectAll();
+                            if(field.SelectedText!=path)throw new InvalidDataException("Nie zaznaczono pełnej ścieżki.");
+                            field.Copy();
+                            if(Clipboard.GetText(TextDataFormat.UnicodeText)!=path)
+                                throw new InvalidDataException("W schowku brak pełnej ścieżki wyniku.");
+                            Console.WriteLine("Copied "+path.Length+" characters from the read-only path field.");
+                        }
                     }
                     Console.WriteLine("result PASS");return 0;
                 }

@@ -60,6 +60,7 @@ namespace HexMapEditor.Tests
                 Set(window,"rightPanelOpen",true);
                 Call(window,"UpdateUI");
                 var instance=Get<TableLayoutPanel>(window,"instanceLayout");
+                var tips=Get<ToolTip>(window,"tips");
                 var size=Get<ScrubNumber>(window,"objectSize");
                 Check(size.Text=="14"&&instance.Enabled,"Initial object");
                 map.Cells[3+4*map.Columns].Fog=true;
@@ -69,6 +70,8 @@ namespace HexMapEditor.Tests
                     tiles.Controls.OfType<Button>().All(b=>!b.Visible)&&
                     Get<PictureBox>(window,"objectThumbnail").Image==null&&
                     Get<Control>(window,"effectiveLabel").Text=="","Values exposed for masked object");
+                Check(All(instance).Where(c=>c.Visible).All(c=>!tips.GetToolTip(c).Contains("Sekret")),
+                    "Masked object details leaked a name in a tooltip");
                 map.Cells[3+4*map.Columns].Fog=false;
                 Call(window,"UpdateUI");
                 Check(instance.Enabled&&size.Text=="14"&&Get<Control>(window,"effectiveLabel").Visible,"Object did not recover");
@@ -84,6 +87,8 @@ namespace HexMapEditor.Tests
                     matrix.Controls.Cast<Control>().Any(c=>c.Text=="Sekret 6")&&
                     matrix.Controls.OfType<SwitchBox>().Where(c=>c.AccessibleName.Contains("???")).All(c=>!c.Enabled&&!c.Checked),
                     "Partly masked group");
+                Check(All(matrix).Where(c=>c.Visible).All(c=>!tips.GetToolTip(c).Contains("Sekret 3")),
+                    "Masked group member leaked a name in a tooltip");
                 map.Cells[6+4*map.Columns].Fog=true;
                 Call(window,"UpdateUI");
                 Check(!matrix.Visible&&!groupState.Visible&&groupState.SelectedIndex==-1&&groupSize.Text=="???"&&

@@ -156,3 +156,72 @@ Każda próba ma identyfikator, commit lub build, dane, kroki, wynik oczekiwany,
 - **Ostatnia ukończona próba** — E2-06. Próby przerwane wymagające ponowienia — brak. Próbę Rączki powtórzono po usunięciu pokrywającej się instancji z nowej próbki. Próbę edycji powtórzono po poprawieniu technicznego odczytu dirty przez runner. Zachowano obie pierwsze próby. Kopię testową Portable zamknięto po zapisie.
 - **Dane i Git** — oryginał E1-04b nadal ma SHA-256 `C583EE9CD529AEB04F7B73393579F1C0ADE85AAE1A409C0F3DACB1163FEC90E7`. HEAD `55f80ed` zabezpiecza E1. Kod i EXE odpowiadają `f3c60f5`. Lokalny `master` wyprzedza `origin/master` o commit E1. W drzewie roboczym pozostały dziennik E2, dodatkowe asercje i izolacja runnera profilu 60×60 oraz dwa pliki runnera E2. Indeks jest czysty. Mapy i logi są w ignorowanym `tests/_work`.
 - **Następny krok po poleceniu użytkownika** — przed E3 odczytać checkpoint, sprawdzić Git i dobrać krótkie scenariusze interfejsu oraz eksportu. E2 nie wymaga utrzymania żadnego okna ani powtórzenia zaliczonych prób. E3, Setup i paczki nie zostały rozpoczęte.
+
+## E3 — interfejs i eksport
+
+### E3-01 — Zabezpieczenie wyników E2
+
+- **Build i wejście** — HEAD `55f80ed`, czysty indeks, wyłącznie dziennik i cztery pliki prób E2. Odczytano checkpoint i sprawdzono diff. Kod, EXE i pakowanie odpowiadają `f3c60f5` (0.15.1).
+- **Oczekiwanie i wynik — PASS.** Osobny lokalny commit `8a6e274` obejmuje tylko pięć plików E2. Bez powtórzeń E1 lub E2. Dalsze próby używają tylko kopii w `tests/_work`.
+- **Dowód** — `git show --stat 8a6e274`, pusty status zmian bezpośrednio po commicie.
+
+### E3-02 — Powitanie i formularz
+
+- **Build i wejście** — zwykły EXE 0.15.1.0 z kodu `f3c60f5` (ta sama kompilacja co E1/E2), izolowany Portable w `tests/_work/stabilizacja-0160-e3-portable`. Własna mapa 9×8 na podstawie próbki E1-04b, zmieniona tylko w kopii. Wpis MRU wskazuje ten plik z kontrolowaną metadaną wersji 0.15.0.
+- **Oczekiwanie i wynik — PASS, zwykły EXE.** Powitanie otworzyło „Nowa mapa” z fokusem w Nazwie. Tab przeszedł do Kolumn, po wpisaniu 60 do Wierszy, Shift+Tab wrócił przez Kolumny nadal równe 60 do Nazwy. Utworzona mapa 60×10 otworzyła się i zapisała w lokalnej Library. Zamknięcie czystej karty przywróciło powitanie. Kliknięcie próbki w Ostatnich projektach otworzyło właściwą mapę 9×8 bez komunikatu błędu i pozwoliło od razu wybrać obiekt. Nie wykonywano pomiarów.
+- **Dowód** — obserwacje okien i fokusu, `recent-projects.json`, `Library/Hexmaps/Nowa mapa.hexmap` w testowym Portable.
+
+### E3-03 — Maskowanie panelu i zmiana szerokości
+
+- **Build i wejście** — zwykły EXE jak w E3-02. Jeden członek grupy pod mgłą, drugi jawny, osobny obiekt i heks A1 z miniaturą, nazwą, tekstem i obrazem w opisie.
+- **Oczekiwanie i wynik — PASS dla treści, zwykły EXE.** Zamaskowany członek ma „???” i niedostępne przełączniki. Kliknięcie wiersza nie ujawniło danych. Wyłączenie mgły w Widoku przywróciło nazwę i wybór. W szczegółach członka włączenie mgły zastąpiło nazwę i rozmiar przez „???”, ukryło miniaturę, wartości i akcję odłączenia, a kolejne wyłączenie przywróciło treść bez ponownego zaznaczania. Dół etykiety „Obiekt ukryty przez mgłę” wygląda ciasno w tym ujęciu. To osobna nieblokująca obserwacja kosmetyczna z odbioru 0.15.1.
+- **Zmiana szerokości — PASS po zwolnieniu przycisku, NIE WYKONANO oceny klatek w ruchu i pauzy bez puszczenia.** Fizyczne przeciągnięcie w obie strony w trzech widokach. Po puszczeniu widoczne były miniatura i nagłówek Heksa, przyciski Grupy i kontrolny panel Obiektu. „Powiększ opis” pozostał obok pola rozmiaru czcionki. Ramka aktywnego opisu i treść pozostały widoczne po obu gestach. Narzędzie zwraca stan po zakończeniu przeciągnięcia i nie udostępnia osobnego przytrzymania myszy. Znane chwilowe artefakty pozostają otwarte. Brak podpowiedzi przy wskazanych obserwowanych kontrolkach nie stanowi testu wszystkich podpowiedzi.
+- **Dowód** — obserwacje okien zwykłego EXE, mapa `E3 Kontrola interfejsu.hexmap` w testowym Portable.
+
+### E3-04 — Nawigacja klawiaturą w edytorze
+
+- **Build i wejście** — zwykły EXE jak w E3-02, próbka 9×8 z obiektem poza siatką, Pędzel i oba wybieraki koloru.
+- **Oczekiwanie i wynik — PASS.** Przy dwóch włączonych funkcjach Tab i Shift+Tab prowadziły między promieniami przez przełącznik „Pole widzenia”, po wyłączeniu pomijały promień w obie strony. Wpisane 3 zostało po utracie fokusu, a dwa testowe kroki cofnięto. W Trójkącie sprawdzono Rozmiar → Kąt → Obrót i powrót z utrzymanym rozmiarem 7. W oknie Rysika z wyborem gradientu i samodzielnym oknie koloru ramki sprawdzono HEX → R → G → B i odwrotną sekwencję. Zmiany R (149, 90) przetrwały przejście fokusu i dały odpowiednio `#95D04A` i `#5ABBCD`. Oba wybory anulowano przyciskiem, bez zmiany mapy.
+- **Dowód** — odczyty fokusu klawiatury i obserwacje zmian wartości w zwykłym Portable. Nowy projekt opisany w E3-02.
+
+### E3-05 — PDF, DOCX i TXT, próby automatyczne
+
+- **Build i wejście** — `f3c60f5`, sprawdzone przypadki `Run-Patch0150Tests.ps1 -Case documents`, `Run-Patch0141Tests.ps1 -Case report`, `Run-Patch0151Tests.ps1 -Case reports`. Oczekiwania wynikają z raportów 0.14.1, 0.15.0 i 0.15.1. Dla ostatniego użyto testowego pliku 0.15.1 z kontrolowaną metadaną 0.15.0, bez kompilowania starego writera. Próbki obejmują 10 granic strony, długie opisy oraz dokument z listą, tabelą i obrazem.
+- **Oczekiwanie i wynik — PASS.** Ekstrakcja PDF znalazła wspólnie A10, „Opis” i treść na drugiej stronie we wszystkich 10 próbkach. W długim PDF początek opisu jest na stronie nagłówka, opis biegnie dalej. W pięciostronicowej bogatej próbce odczytano m.in. „zażółć gęślą jaźń”, listę, tabelę i obraz. W DOCX potwierdzono `keepNext`, separatory akapitów oraz natywne listę, tabelę i media. W TXT potwierdzono separatory, akapity i polskie znaki.
+- **Pochodzenie — PASS we wszystkich trzech formatach.** Osobne etykiety, zapis mapy 0.15.0 i eksport 0.15.1, „jeszcze niezapisana”, „nieznana” oraz 0.15.1 po świadomym zapisie osobnej kopii. Eksport pozostawił oryginalne bajty i wersję mapy. Ręczna obserwacja Worda ma osobną pozycję.
+- **Dowód** — `tests/_work/patch-0150-documents-6d80952c41cb427388e9bcd1e8dd6b60`, `patch-0141-report-4a49fe9f499b40539ffcc66a07285aaa`, `patch-0151-reports-266d0180e572440b9a4941fb991ec613` i `stabilizacja-0160-e3-portable/inspect-exports.log`.
+
+### E3-06 — PNG, JPEG i ZIP, próby automatyczne
+
+- **Build i wejście** — `f3c60f5`, zweryfikowany `Run-Patch0140Tests.ps1 -Case exports`. Własna mapa z rysunkiem i wystającą instancją, obraz bez tła, ZIP z mapą i ZIP bez mapy.
+- **Oczekiwanie i wynik — PASS.** Pliki odczytano ponownie z dysku. PNG 291×249 dla Mapy, 404×295 dla Wszystkiego i 396×279 dla Kadru zachowały przezroczyste puste piksele. JPEG Mapy 291×249 był RGB z neutralnym tłem płótna, odczyt próbnego piksela (25, 28, 37). Pierwsza dodatkowa asercja zakładała odcień zbyt bliski szarości. Powtórzono sam odczyt po sprawdzeniu, że renderer stosuje kolor płótna (25, 28, 36) i że JPEG jest stratny. Poprzedni log zachowano. W obu ZIP sprawdzono CRC i zdekodowano pięć obrazów z czterech kategorii, bez niewylosowanego wariantu. Archiwum samych grafik ma 3863 B, archiwum z mapą 48180 B. Próba odmowy i symulowanego błędu zapisu zachowała istniejący plik i nie pozostawiła niepełnych wyników.
+- **Dowód** — `tests/_work/patch-0140-exports-dfee48987a9d46d19c6b263bcc193967` i logi `inspect-exports-initial.log`, `inspect-exports.log` w E3 Portable.
+
+### E3-07 — Układ dokumentów w przeglądzie PDF i Wordzie
+
+- **Build i wejście** — eksporty `f3c60f5` z E3-05. Poppler do rasteryzacji reprezentatywnej granicy strony i stron z bogatą treścią. Oddzielna kopia DOCX otwarta w zainstalowanym Wordzie 16.0.17932.21140.
+- **Oczekiwanie i wynik — PASS.** PDF pokazuje A10, etykietę i krótki opis wspólnie na stronie 2. W bogatym PDF widać ciąg dalszy akapitu, listę, tabelę i obraz. Word otworzył DOCX w trybie zgodności bez naprawy pliku. Wyszukiwanie „Żółw 39” dało jedno trafienie. Nad końcem strony nagłówek J4, pole terenu i „Opis” zostały z pierwszą treścią, a akapit jest kontynuowany na następnej stronie. Na końcu widoczne lista, tabela, obraz i dwie krótkie sekcje. Word pokazał cztery strony, PDF miał pięć.
+- **Dowód** — `pdf-boundary-*.png`, `pdf-rich-*.png`, `E3 Word podział stron.docx` w katalogu Portable. Obserwacja stron w Wordzie bez edycji ani zapisu dokumentu.
+
+### E3-08 — Okno wyniku, akcje i ochrona pliku
+
+- **Build i wejście** — zwykły EXE 0.15.1.0, własna mapa i kopia wznowieniowa, domyślny izolowany katalog `Library/Exports/Images`. Osobne próby kontrolek i granic formatowania z `Run-Patch0150Tests.ps1 -Case result` / `-Case result-copy` oraz przypadek reports E3-05.
+- **Zapis i akcje — PASS, zwykły EXE.** Eksport samych grafik dał 5722 B i etykietę „5,6 KB”, z bilansem i `Grafiki.txt`. PNG bez tła, 64 px na heks, „Mapa i elementy poza nią” dał 607×401, 33383 B i „32,6 KB”. Podgląd uruchomiony przyciskiem „Otwórz plik” pokazał właściwy PNG z kreską i obiektem poza siatką. „Otwórz folder” wyświetlił rzeczywisty katalog z PNG i ZIP. Dialog zachował szerokość i kolejność przycisków przy długiej ścieżce. W próbie kontrolki 219 B nadal wyświetla się w bajtach. Granice B/KB/MB/GB zweryfikowano też w E3-05.
+- **Kopiowanie — PASS w teście kontrolki poza piaskownicą.** Z kontrolki tylko do odczytu skopiowano dokładnie wszystkie 231 znaków i porównano Unicode. Pierwsze kopiowanie/wklejanie przez Eksplorator w sesji UI nie potwierdziło ścieżki. W automacie uruchomionym w piaskownicy nie działał również zwykły kontrolny TextBox. Powtórzono tylko próbę schowka poza piaskownicą — kontrolny TextBox i pole wyniku przeszły. Zapisywano jedynie długość i wynik porównania, bez wypisywania schowka.
+- **Anulowanie i błąd — PASS, zwykły EXE.** Anulowanie wyboru miejsca ZIP wróciło do mapy bez okna sukcesu. Przy ponownym eksporcie trzymano testowy ZIP otwarty bez prawa do zastąpienia. Po potwierdzeniu wyłącznie na tej próbce edytor pokazał „Eksport nie powiódł się”, ponieważ pliku używa inny proces. Po zamknięciu ostrzeżenia wrócił do mapy bez wyniku sukcesu. Poprzedni ZIP zachował bajty, bez pliku tymczasowego. Obie kopie mapy zachowały bajty i wersję 0.15.0 w metadanych.
+- **Dowód** — `ordinary-export.log`, `export-lock.log`, wyjściowy ZIP i PNG w E3 Portable. Próby kontrolki w `patch-0150-result-1c08ff1c954948f49a47bbc5b9a48bde`, `patch-0150-result-copy-e15333a051ba4d4ab7a73ad6be379eaf` i `patch-0150-result-copy-45c511a0df274edc8e5a0967e31626da` pod `tests/_work`.
+
+### E3-09 — Kontrole automatyczne interfejsu
+
+- **Build i wejście** — `f3c60f5`, zweryfikowane pod kątem ustaleń 0.15.0 i 0.15.1 przypadki `Run-Patch0151Tests.ps1 -Case mask`, `-Case focus`, `Run-Patch0150Tests.ps1 -Case panel -Map <próbka profilu 0150>`. Rozszerzono asercje masek o zarejestrowane podpowiedzi kontrolek obiektu i wiersza ukrytego członka.
+- **Oczekiwanie i wynik — PASS.** Maskowanie przeszło również w pełni zasłoniętej grupie, przejściu w obie strony i asercjach wycieku nazwy w podpowiedzi. Automat Tab rozszerzył próbę Pędzla o prostokąt i kwadrat. W jedenastu kontrolowanych ruchach w każdym widoku geometria dochodziła do oczekiwanej szerokości, a zakończenie nie powodowało skoku. Opis zachował treść i aktywny fokus WPF. Na widok zarejestrowano po 9 zdarzeń Paint nagłówka i uchwytu oraz 2 płótna. To sprawdzenie geometrii i odrysowania, bez oceny prezentacji w trakcie przytrzymania myszy.
+- **Dowód** — logi `patch-0151-mask-57d6f61f6573457e9cf62f5272387ca2`, `patch-0151-focus-e5ce2da209ca427f9580bccfbe05194d` i `patch-0150-panel-8ab97dd06b6a40a688c075fe23a67fd6`, wszystkie pod `tests/_work`.
+
+## Raport E3 i checkpoint
+
+**E3 — zakończony z ograniczeniem obserwacji w ruchu.** Przeszły scenariusze powitania i fokusu, maskowanie danych, zmiany szerokości po zakończeniu gestu, eksport dokumentów, PNG/JPEG i ZIP oraz ochrona pliku po błędzie. Nie stwierdzono nowej regresji ani utraty danych w wykonanych próbach. Dochodzenie nie wymagało zmian kodu produkcyjnego.
+
+- **Otwarte, nieblokujące** — dół etykiety obiektu pod mgłą wygląda ciasno. Chwilowe artefakty na prawej krawędzi Heksa i Grupy pozostają zgłoszone. Odbiór klatek podczas ruchu i pauzy z wciśniętą myszą ma status NIE WYKONANO. Geometria, fokus i obraz po puszczeniu mają odrębne wyniki. Kopiowanie z pola ścieżki potwierdzono testem kontrolki, a wklejenie z użyciem sesji sterującej Eksploratorem pozostaje niepotwierdzone.
+- **Ostatnia ukończona próba** — E3-09 (testy kontrolek), następnie domknięto część E3-08 (błąd nadpisania własnego ZIP). Po zamknięciu okien przez użytkownika ponownie otwarto tylko kopie potrzebne do dokończenia E3-07 i E3-08. Zapisane wcześniejsze wyniki pozostały. Nie ma scenariusza przerwanego, od którego zależy E4. Testowe Portable i dokument Worda zamknięto, pliki pozostają w `tests/_work`.
+- **Git** — HEAD `8a6e274`, `master` dwa lokalne commity przed `origin/master`. Czysty indeks. Zmiany robocze E3 obejmują dziennik oraz `tests/Patch0150Documents.cs`, `tests/Patch0151Tests.cs` i `tests/Run-Patch0150Tests.ps1`. Kod aplikacji, główny EXE i pakowanie odpowiadają `f3c60f5` (0.15.1). `git diff --check` przeszedł.
+- **Następny krok po poleceniu użytkownika** — odczytać checkpoint i sprawdzić, czy lokalne zmiany E3 ograniczają się do wskazanych plików. Następnie rozpocząć E4 od ustalenia odizolowanego środowiska Setup i przygotowania końcowego builda oraz próbek zgodności 0.16.0. Odbiór lokalnego Setup i ewentualny odbiór online zapisać osobno. E3 nie uruchomił E4.

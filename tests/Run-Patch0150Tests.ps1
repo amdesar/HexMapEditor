@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet('drag','cost','clip','fixture','panel','documents','result','ink')][string]$Case,
+param([Parameter(Mandatory)][ValidateSet('drag','cost','clip','fixture','panel','documents','result','result-copy','ink')][string]$Case,
       [string]$Map,[string]$SourceRoot,[ValidateSet('near','wide')][string]$View,[switch]$SkipBoth)
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot
@@ -22,6 +22,6 @@ if($Case -eq 'drag' -and $View){
     $runArguments+=$View
     if($SkipBoth){$runArguments+='control'}
 }
-& $exe @runArguments | Tee-Object (Join-Path $run 'results.log')
+& $exe @runArguments 2>&1 | Tee-Object (Join-Path $run 'results.log')
 if($LASTEXITCODE -ne 0){throw "FAIL $Case $run"}
 $run
