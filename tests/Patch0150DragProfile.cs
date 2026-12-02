@@ -133,6 +133,9 @@ namespace HexMapEditor.Tests
                 var mover=map.Objects[0];var initial=new PointF(mover.X,mover.Y);
                 int samples=near&&fog!=dark?4:32;
                 var oldFog=map.Cells.Select(cell=>cell.Fog).ToArray();
+                var baseDark=map.Cells.Select(cell=>cell.Darkness).ToArray();
+                var oldSight=LightGeometry.Coverage(map);
+                var positions=new List<Point>(samples);
                 var canvas=(Control)Field("canvas").GetValue(window);
                 float zoom=0;
                 int n=0,painted=0,expected=0;
@@ -184,13 +187,40 @@ namespace HexMapEditor.Tests
                                 throw new InvalidOperationException("Object missed its destination: "+final.X+","+final.Y+" vs "+target);
                             var result=map.Cells.Select(cell=>cell.Fog).ToArray();
                             string signature=GraphicSources.Id(result.Select(v=>v?(byte)1:(byte)0).ToArray()).Substring(0,12);
-                            if(!result.Where((value,i)=>value!=oldFog[i]).Any())
-                                throw new InvalidOperationException("Moving object did not reveal the route.");
+                            var expectedFog=(bool[])oldFog.Clone();
+                            var checkMover=mover.Copy();
+                            var previous=initial;
+                            foreach(var visited in positions)
+                            {
+                                checkMover.X=initial.X+(visited.X-start.X)/zoom;
+                                checkMover.Y=initial.Y+(visited.Y-start.Y)/zoom;
+                                foreach(int cell in ObjectGeometry.Reveal(map,checkMover,previous))expectedFog[cell]=false;
+                                previous=new PointF(checkMover.X,checkMover.Y);
+                            }
+                            if(result.SequenceEqual(oldFog)||!result.SequenceEqual(expectedFog))
+                                throw new InvalidOperationException("Fog does not match the complete traveled route.");
+                            var finalSight=LightGeometry.Coverage(map);
+                            if(finalSight.SetEquals(oldSight))
+                                throw new InvalidOperationException("The route does not distinguish starting and ending sight.");
+                            var lit=Method("LitCells",0);
+                            var masked=Method("CellMasked",1);
+                            Action<bool[],HashSet<int>> verifyMasks=(expectedFogState,expectedSight)=>{
+                                if(!((HashSet<int>)lit.Invoke(window,null)).SetEquals(expectedSight)||
+                                    !map.Cells.Select(c=>c.Fog).SequenceEqual(expectedFogState)||
+                                    !map.Cells.Select(c=>c.Darkness).SequenceEqual(baseDark)||
+                                    Enumerable.Range(0,map.Cells.Count).Any(i=>(bool)masked.Invoke(window,new object[]{i})!=
+                                        ((fog&&expectedFogState[i])||(dark&&baseDark[i]&&!expectedSight.Contains(i)))))
+                                    throw new InvalidOperationException("Wrong effective masks, sight cache or base darkness.");
+                            };
+                            verifyMasks(result,finalSight);
                             if(!(bool)Method("TryHistory",2).Invoke(window,new object[]{false,null})||
-                                map.Objects[0].X!=initial.X||!map.Cells.Select(c=>c.Fog).SequenceEqual(oldFog)||
-                                !(bool)Method("TryHistory",2).Invoke(window,new object[]{true,null})||
-                                !map.Cells.Select(c=>c.Fog).SequenceEqual(result))
-                                throw new InvalidOperationException("Undo/Redo changed the reveal result.");
+                                new PointF(map.Objects[0].X,map.Objects[0].Y)!=initial)
+                                throw new InvalidOperationException("Undo did not restore the starting position.");
+                            verifyMasks(oldFog,oldSight);
+                            if(!(bool)Method("TryHistory",2).Invoke(window,new object[]{true,null})||
+                                new PointF(map.Objects[0].X,map.Objects[0].Y)!=new PointF(final.X,final.Y))
+                                throw new InvalidOperationException("Redo did not restore the ending position.");
+                            verifyMasks(result,finalSight);
                             Console.WriteLine("{0},{1},{2},{3},{4},{5},{6},{7},{8},{9}",near?"near":"wide",fog?1:0,dark?1:0,
                                 expected,painted,gaps.Count,Stats(gaps),Stats(moveCosts),signature,Number(zoom));
                             Field("ConfirmUnsavedForTest").SetValue(window,new Func<DialogResult>(()=>DialogResult.No));
@@ -200,6 +230,7 @@ namespace HexMapEditor.Tests
                         double t=(double)n/samples;
                         point=new Point(start.X+(int)Math.Round((160*t+12*Math.Sin(t*10))*zoom),
                             start.Y+ (int)Math.Round((100*Math.Sin(t*5)+140*t)*zoom));
+                        positions.Add(point);
                         double before=clock.Elapsed.TotalMilliseconds;
                         move.Invoke(window,new object[]{new MouseEventArgs(MouseButtons.Left,0,point.X,point.Y,0)});
                         moveCosts.Add(clock.Elapsed.TotalMilliseconds-before);

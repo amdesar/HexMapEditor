@@ -6,6 +6,7 @@ if(!$SourceRoot){$SourceRoot=$repo}
 $work=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '_work')).Path.TrimEnd('\')+'\'
 $run=Join-Path $work ('patch-0150-'+$Case+'-'+[Guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($run)|Out-Null
+Copy-Item -LiteralPath (Join-Path $repo 'packaging/portable.mode') -Destination (Join-Path $run 'deployment.mode')
 $suite=if($Case -in @('drag','cost','clip','fixture')){'Patch0150DragProfile'}
        elseif($Case -eq 'panel'){'Patch0150PanelTests'}
        elseif($Case -eq 'ink'){'Patch0150InkTests'}else{'Patch0150Documents'}

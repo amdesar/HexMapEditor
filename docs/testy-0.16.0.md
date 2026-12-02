@@ -91,3 +91,68 @@ Każda próba ma identyfikator, commit lub build, dane, kroki, wynik oczekiwany,
 - **Ostatnia ukończona próba** — E1-05. Próby przerwane wymagające ponowienia — brak. Nie ma zależności od otwartych okien.
 - **Git** — `master` na `f3c60f5`, zgodny z lokalnym `origin/master`. Nowe pliki robocze to dziennik i dwa pliki runnera E1. Kod aplikacji, główny EXE i pakowanie bez zmian. `tests/_work` jest ignorowany.
 - **Następny krok po decyzji użytkownika** — przed E2 odczytać ten checkpoint i sprawdzić, czy HEAD nadal jest `f3c60f5`. Wybrać pierwszy scenariusz E2 i zweryfikować jego aktualne oczekiwania. Jeśli zaczynamy od edycji warstw, otworzyć osobną roboczą kopię mapy E1-04b w izolowanym Portable, zachowując oryginał i zapisane SHA-256. Dla próby wydajności użyć osobnej powtarzalnej mapy 60×60 i zanotować jej stan przed zmianą kodu.
+
+## E2 — edycja, maski, historia i wydajność
+
+### E2-01 — Zabezpieczenie checkpointu
+
+- **Build i wejście** — HEAD `f3c60f5` (0.15.1). Trzy nowe pliki wskazane w E1, brak innych pozycji w statusie i brak diffu indeksu.
+- **Oczekiwanie i wynik — PASS.** Sprawdzono pliki i zapisano wynik E1 w osobnym lokalnym commicie `55f80ed`. Kod i binaria identyczne z bazą. Próby E1 pozostają zaliczone bez powtórzeń. E2 używa nowych map w `tests/_work`; oryginał E1-04b pozostaje na miejscu.
+- **Dowód** — `git show --stat 55f80ed`, `git diff f3c60f5 -- src HexMapEditor.exe`.
+
+### E2-02 — Kontrolowany ruch Rączką i pomiar 60×60
+
+- **Build i wejście** — kod `f3c60f5`, runner `tests/Run-Patch0150Tests.ps1 -Case drag -View wide`, katalog z markerem Portable. Tym samym profilem raport 0.15.1 mierzył 977 środków heksów. Sprawdzono założenia przed użyciem. Asercje E2 dodatkowo porównują oba stany maski i cały przebieg mgły, bez zmiany kodu produkcyjnego.
+- **Kroki** — 60×60 Pointy Top, zoom 0,61, płótno w oknie o ustawionym `ClientSize=1240×880`, 977 środków heksów w obszarze płótna, 16 dodatkowych instancji z grupą kontrolną, promienie odkrywania i pola widzenia po 4. 32 pozycje, zegar próby 16 ms. Pozycja początkowa to środek pola (30,30) w indeksach od zera. Przesunięcia w jednostkach mapy dla t=n/32: x=160t+12 sin(10t), y=140t+100 sin(5t), przeliczane na całe piksele wejścia.
+- **Oczekiwanie** — flagi Widoku sterują tym, które maski zasłaniają obraz. Przy każdej konfiguracji ruch zapisuje odkrycie wzdłuż całej trasy również przy ukrytej mgle, a pole widzenia przenosi się za obiektem bez modyfikowania bazy ograniczenia. Undo i Redo przywracają obie współrzędne, mgłę i wynikowe pole widzenia. Porównano też regułę zasłonięcia każdego heksa w czterech konfiguracjach z zapisanym stanem i obliczonym zasięgiem.
+- **Wynik — PASS, automat z WinForms.** 32 zmiany pozycji odrysowane w każdym wariancie. Identyczny ślad odkrywania `source-aed1f`; asercje trasy, pozycji, mgły, pola widzenia, bazowego ograniczenia i Undo/Redo przeszły. Daty pomiaru 02.12.2026. Odstępy końca `Paint` płótna dla dwóch kolejnych widocznych pozycji, bez pomiaru prezentacji kompozytora.
+
+| Mgła w Widoku | Ograniczenie w Widoku | Próbki | Mediana | p95 | Maksimum |
+|---|---|---:|---:|---:|---:|
+| Wł. | Wł. | 31 | 23,23 ms | 32,00 ms | 32,42 ms |
+| Wł. | Wył. | 31 | 29,25 ms | 32,33 ms | 32,61 ms |
+| Wył. | Wł. | 31 | 29,93 ms | 41,91 ms | 45,60 ms |
+| Wył. | Wył. | 31 | 29,93 ms | 46,51 ms | 46,91 ms |
+
+- **Wniosek** — główna próba jest zbliżona do wcześniejszych 23,33 / 31,13 / 31,89 ms tego profilu 0.15.1. Krótkie próby kontrolne służą ocenie funkcji i nie izolują kosztu danej maski. Nie odtworzono podstawy do optymalizacji.
+- **Dowód** — `tests/_work/patch-0150-drag-a12821549cda4ffbb24b020d46b226ce/results.log`. Gest w zwykłym EXE ma osobny wynik.
+
+### E2-03 — Fizyczne przeciągnięcie w zwykłym Portable
+
+- **Build i wejście** — 0.15.1.0, kod `f3c60f5`, SHA-256 `4E7F2477DDAD91AE0CB1AAD927895FE7D2CC4CA463DE8BAF8E5A7967DDA10928`, kopia wcześniej zbudowanego EXE E1 w osobnym Portable z własną Library. Mapa 60×60 Pointy Top z profilu, Widok z obiema maskami, zoom dopasowania 30%. Osobna próba funkcji, bez porównywania jej czasu z automatem.
+- **Pierwsza próba — NIE WYKONANO dla sojusznika.** Dwaj gracze kontrolni mieli wspólny punkt początkowy. Rączka przesunęła wierzchnią instancję `static-10`. Zapis własnej mapy potwierdził ruch tej instancji bez odsłaniania mgły. W osobnej mapie pominięto tylko nakładającą się instancję i powtórzono gest.
+- **Oczekiwanie i wynik drugiej próby — PASS.** Gest myszy na zwykłym EXE przesunął sojusznika od (1454,92; 1260) do (2005,50; 1183,71). Odsłonięty pas pozostał na trasie, a pole widzenia przeniosło się w obszar celu. Ctrl+Z przywróciło widok początkowy, Ctrl+Y ponownie pokazało trasę i pole widzenia w celu. Zapis potwierdził zmianę położenia tylko `mover`, 79 pól z usuniętą mgłą i niezmienioną bazę ograniczenia. Ocena obrazu przed i po akcji, bez pomiaru czasu klatek podczas trzymania myszy.
+- **Dowód** — `tests/_work/stabilizacja-0160-e2-portable/drag-verify.log`, `drag-ally-input.hexmap`, `E2 Sojusznik 60x60.hexmap`.
+
+### E2-04a — Kontrola runnera edycji
+
+- **Build i wejście** — kod `f3c60f5`, nowa mapa 10×8 z barierą terenu i trzema instancjami, izolowany Portable. Przeszło siedem asercji operacji oraz siedem porównań stanów po Undo.
+- **Wynik — NIE WYKONANO do końca.** Przy sprawdzeniu dirty po ostatnim Undo runner odczytywał właściwość jak pole i zakończył się `NullReferenceException`, przed Redo i zapisem kopii. Poprawiono odczyt właściwości w runnerze. Oczekiwanie pozostaje to samo. Zachowano wszystkie migawki i plik wejściowy z próby.
+- **Dowód** — `tests/_work/stabilizacja-0160-e2-edits-9897c4c23f904ab59dd0198057c0c5ea/results.log`. Błąd runnera bez zapisu wyniku do mapy.
+
+### E2-04b — Edycja heksów, obiektów i grup oraz historia
+
+- **Build i wejście** — `f3c60f5`, `tests/Run-StabilizationE2.ps1 -Case edits`. Mapa 10×8 Pointy Top z własną Library, pionową granicą terenu i trzema obiektami. Oczekiwania wynikają z bieżącego zakresu, utrzymanej granicy terenu wiadra oraz zasad grupy i usuwania wystąpienia z 0.10.0.
+- **Oczekiwanie i wynik — PASS, automat z WinForms.** Zaznaczenie heksa, zmiana nazwy, pojedynczy stempel i wiadro. Żaden heks za granicą i żaden o innym terenie nie został pomalowany przez wiadro. Prostokąt zaznaczył dwa obiekty bez modyfikacji danych. Po zgrupowaniu Rączka przesunęła obie instancje o (40; 18) w jednostkach mapy, trzecia pozostała w miejscu. Rozwiązanie grupy zachowało instancje. Anulowane usunięcie nic nie zmieniło, potwierdzone usunęło tylko wskazaną instancję.
+- **Historia i odczyt — PASS.** Siedem kroków Undo i siedem Redo porównano po kolei z migawkami heksów, obiektów, grup i rysunku. Cofnięcie do wejścia wyczyściło dirty; ponowienie je przywróciło. „Zapisz jako” i ponowny odczyt kopii zachowały końcowy stan Map12 i wersję zapisu 0.15.1. SHA-256 wejścia przed i po to `d6737436fbaa585e3eef2a73e5d91a72c3e9e673709ad191525bb3960670e1fb`. Test porównuje dane, a nie serializację sesji Undo.
+- **Dowód** — `tests/_work/stabilizacja-0160-e2-edits-0f14395bde4a432385a42c3fb770ecd9/results.log`, migawki 00–07, undo/redo i `copy-read.json`.
+
+### E2-05 — Rysik, Gumka, historia i zapis rysunku
+
+- **Build i wejście** — `f3c60f5`, `tests/Run-StabilizationE2.ps1 -Case ink`. Osobna mapa 10×8, domyślna Gumka z zakresem tylko Rysik.
+- **Oczekiwanie i wynik — PASS, automat z WinForms i rendererem.** Gest Rysika wytworzył jedną kreskę. Poprzeczny gest Gumki wyciął środek, oba końce pozostały widoczne. Po zakończeniu dokładnego przeliczenia porównano migawki po dwóch Undo i dwóch Redo. Kopia Map12 zachowała geometrię, a odczyt i ponowne wyrenderowanie dały ten sam zakres wycięcia. SHA-256 źródła przed i po to `375cd65d9da8037a624b99a053e228ee55fdcbbe2b124dddc9990188c30f4cb5`.
+- **Dowód** — `tests/_work/stabilizacja-0160-e2-ink-167749a60c8e4e16b112bc647bb864af/results.log`, `stroke.png`, `erased.png`, `copy-render.png` i migawki. To próba funkcji, bez ponownego odbioru kanciastości kreski.
+
+### E2-06 — Rysik i Gumka w zwykłym Portable
+
+- **Build i wejście** — ten sam EXE co w E2-03, osobna kopia pustej mapy 10×8 z E2-05. Zoom 204%, grubość Rysika 10 i Gumki 40, zakres tylko Rysik.
+- **Oczekiwanie i wynik — PASS.** Gest myszy utworzył kreskę, poprzeczny gest Gumki wyciął jej środek. Undo odtworzyło pełną kreskę, Redo ponownie pokazało przerwę. Ctrl+S zapisał na kopii Map12 jedną powierzchnię rysunku i wersję 0.15.1. Ponowny odczyt i sprawdzenie pikseli wykonano w E2-05. Odbiór dotyczy działania gestów, historii i zapisu rysunku.
+- **Dowód** — obserwacja okna przed i po gestach oraz `tests/_work/stabilizacja-0160-e2-portable/ink-verify.log` i `E2 Rysik Gumka.hexmap`. Otwieranie tej mapy przez systemowy dialog przerwano, gdy narzędzie nie potwierdziło fokusu pola nazwy. Własną kopię otwarto przez argument EXE i wykonano gesty w edytorze.
+
+## Raport E2 i checkpoint
+
+**E2 — PASS.** Siedem kolejnych operacji mapy i osobny scenariusz rysunku przeszły dokładne porównania Undo/Redo i odczyt kopii. Wynik czterech kombinacji masek jest spójny z trasą, zapisaną mgłą i bieżącym polem widzenia. W zwykłym EXE osobno potwierdzono gest sojusznika z obiema maskami oraz gesty Rysika i Gumki. Wszystkie próby wykonano na Windows x64, linia builda systemu 26300, na osobnych mapach i Library w `tests/_work`. Pomiar nie obejmuje prezentacji przez kompozytor ani mapy z sesji użytkownika. Nie stwierdzono utraty danych ani podstawy do zmiany kodu produkcyjnego. Map12, presety i dystrybucja bez zmian.
+
+- **Ostatnia ukończona próba** — E2-06. Próby przerwane wymagające ponowienia — brak. Próbę Rączki powtórzono po usunięciu pokrywającej się instancji z nowej próbki. Próbę edycji powtórzono po poprawieniu technicznego odczytu dirty przez runner. Zachowano obie pierwsze próby. Kopię testową Portable zamknięto po zapisie.
+- **Dane i Git** — oryginał E1-04b nadal ma SHA-256 `C583EE9CD529AEB04F7B73393579F1C0ADE85AAE1A409C0F3DACB1163FEC90E7`. HEAD `55f80ed` zabezpiecza E1. Kod i EXE odpowiadają `f3c60f5`. Lokalny `master` wyprzedza `origin/master` o commit E1. W drzewie roboczym pozostały dziennik E2, dodatkowe asercje i izolacja runnera profilu 60×60 oraz dwa pliki runnera E2. Indeks jest czysty. Mapy i logi są w ignorowanym `tests/_work`.
+- **Następny krok po poleceniu użytkownika** — przed E3 odczytać checkpoint, sprawdzić Git i dobrać krótkie scenariusze interfejsu oraz eksportu. E2 nie wymaga utrzymania żadnego okna ani powtórzenia zaliczonych prób. E3, Setup i paczki nie zostały rozpoczęte.
