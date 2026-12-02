@@ -15,6 +15,15 @@ namespace HexMapEditor
     }
     internal sealed class InkCanvas : BufferedPanel
     {
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var parameters=base.CreateParams;
+                parameters.Style|=0x04000000; // WS_CLIPSIBLINGS: the details dock overlaps the canvas.
+                return parameters;
+            }
+        }
         bool pointerHidden;
         [DllImport("user32.dll")]static extern IntPtr SetCursor(IntPtr cursor);
         internal bool PointerHidden

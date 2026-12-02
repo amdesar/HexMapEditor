@@ -7,6 +7,16 @@ namespace HexMapEditor
 {
     internal sealed class DetailsDock : BufferedPanel
     {
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var parameters=base.CreateParams;
+                parameters.Style|=0x02000000; // WS_CLIPCHILDREN: protect the native WPF host and child controls.
+                return parameters;
+            }
+        }
+
         [StructLayout(LayoutKind.Sequential)]
         struct NativePosition
         {
@@ -25,6 +35,16 @@ namespace HexMapEditor
             }
             base.WndProc(ref message);
         }
+
+        internal void PaintTree()
+        {
+            if(!IsHandleCreated||!Visible)return;
+            const uint Invalidate=0x0001,Erase=0x0004,AllChildren=0x0080,UpdateNow=0x0100;
+            RedrawWindow(Handle,IntPtr.Zero,IntPtr.Zero,Invalidate|Erase|AllChildren|UpdateNow);
+        }
+
+        [DllImport("user32.dll")]
+        static extern bool RedrawWindow(IntPtr handle,IntPtr rect,IntPtr region,uint flags);
     }
 
     public sealed partial class MainWindow
@@ -87,7 +107,9 @@ namespace HexMapEditor
             var next=new Rectangle(Math.Max(0,ClientSize.Width-width),top,width,height);
             var previous=right.Bounds;
             if(previous==next)return;
-            right.Bounds=next;
+            right.SuspendLayout();
+            try{right.Bounds=next;}
+            finally{right.ResumeLayout(true);}
             if(!right.Visible)return;
 
             if(previous.Left<next.Left)
@@ -103,10 +125,9 @@ namespace HexMapEditor
             }
             if(live)
             {
-                // The moving edge is a pair of native child windows. Repaint them
-                // now, leaving the rest of the details to the normal paint queue.
-                rightToggle.Invalidate();rightToggle.Update();
-                rightResizeGrip.Invalidate();rightResizeGrip.Update();
+                // Commit the laid-out content and the two moving edge controls together
+                // before processing the next movement of the grip.
+                right.PaintTree();
             }
             else right.Invalidate(true);
         }
