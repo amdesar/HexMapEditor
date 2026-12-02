@@ -28,7 +28,7 @@ namespace HexMapEditor
                     TextRenderer.DrawText(e.Graphics,Text,Font,at,edge,flags);
                 }
             }
-            TextRenderer.DrawText(e.Graphics,Text,Font,bounds,ForeColor,flags);
+            TextRenderer.DrawText(e.Graphics,Text,Font,bounds,Enabled?ForeColor:EditorTheme.DisabledText,flags);
         }
     }
 
@@ -244,7 +244,7 @@ namespace HexMapEditor
                 {
                     row++;
                     var items=new SwitchBox[5];switches.Add(member.Id,items);
-                    Label name=new Label{Text=member.Name,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};
+                    Label name=new DetailCaption{Text=member.Name,ForeColor=member.Hidden?EditorTheme.DisabledText:ForeColor};
                     if(!keep&&!member.Hidden)
                     {
                         var link=new LinkLabel{Text=member.Name,LinkColor=Color.LightSteelBlue,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};

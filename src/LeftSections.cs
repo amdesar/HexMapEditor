@@ -48,6 +48,8 @@ namespace HexMapEditor
             shapePicker.SelectedIndexChanged += (s, e) => settings(); sizePicker.ValueChanged += (s, e) => settings(); heightPicker.ValueChanged += (s, e) => settings(); fillPicker.CheckedChanged += (s, e) => settings();rotationPicker.ValueChanged+=(s,e)=>settings();apexPicker.ValueChanged+=(s,e)=>settings(); settings();
             sizePicker.UseLocalHistory=heightPicker.UseLocalHistory=rotationPicker.UseLocalHistory=apexPicker.UseLocalHistory=true;
             sizeCaption=new Label{Text="Rozm.",Height=16};secondCaption=new Label{Text="B",Height=16};rotationCaption=new Label{Text="Obrót",Height=16};toolbox.Controls.AddRange(new Control[]{sizeCaption,secondCaption,rotationCaption});toolbox.Layout+=(s,e)=>LayoutShapeParameters(toolbox);
+            paletteTools.TabIndex=0;shapePicker.TabIndex=1;sizePicker.TabIndex=2;
+            heightPicker.TabIndex=3;apexPicker.TabIndex=4;rotationPicker.TabIndex=5;fillPicker.TabIndex=6;
             BuildInkSettings(toolbox);
             var presets = Section("Presety", 1);
             presetPickerRow = new Panel { Dock = DockStyle.None, Height = 28 }; presets.Controls.Add(presetPickerRow);

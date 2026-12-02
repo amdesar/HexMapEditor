@@ -19,7 +19,7 @@ namespace HexMapEditor
             return map.TryGetValue(Key, out value) ? ValidVersion(value as string) : null;
         }
 
-        static string ValidVersion(string value)
+        internal static string ValidVersion(string value)
         {
             return value != null && value.Length <= 31 && VersionPattern.IsMatch(value) ? value : null;
         }

@@ -260,7 +260,7 @@ namespace HexMapEditor.Tests
 
         static void Compat()
         {
-            var versions=new[]{"0.13.4","0.13.5","0.13.6","0.14.1"};
+            var versions=new[]{"0.13.4","0.13.5","0.13.6","0.14.1","0.15.0"};
             foreach(var version in versions)
             {
                 string original=P(Path.Combine("legacy-"+version,"original.hexmap"));

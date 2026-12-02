@@ -239,18 +239,22 @@ namespace HexMapEditor
         public Func<int[]> TableSizeRequested;
         public Func<string> ImagePathRequested;
         readonly Forms.Panel numberBar=new Forms.Panel{Dock=Forms.DockStyle.Top,Height=35,Padding=new Forms.Padding(3,2,3,2)};
+        readonly ScrubNumber fontSize=new ScrubNumber{Minimum=1,Maximum=400,Value=12,Width=62,AccessibleName="Rozmiar czcionki opisu"};
         readonly Dictionary<Button,Func<bool>> toolStates=new Dictionary<Button,Func<bool>>();
         Button undoTool,redoTool;
         internal void AddExpandButton(Forms.Button button)
         {
-            button.Dock=Forms.DockStyle.Right;
+            Action align=()=>button.Location=new System.Drawing.Point(fontSize.Right+6,fontSize.Top-1);
+            fontSize.LocationChanged+=(s,e)=>align();
+            fontSize.SizeChanged+=(s,e)=>align();
+            align();
             numberBar.Controls.Add(button);
         }
         public RichNoteEditor()
         {
             host.Dock = Forms.DockStyle.Fill; Controls.Add(host);
             numberBar.Controls.Add(new Forms.Label{Text="Rozmiar czcionki",AutoSize=true,Location=new System.Drawing.Point(6,9)});
-            var size=new ScrubNumber{Minimum=1,Maximum=400,Value=12,Width=62,AccessibleName="Rozmiar czcionki opisu"};
+            var size=fontSize;
             size.Location=new System.Drawing.Point(111,4);
             numberBar.Controls.Add(size);Controls.Add(numberBar);
             size.EditFinished+=(s,e)=>{if(!e.Cancelled&&e.Changed)FormatText(()=>Box.Selection.ApplyPropertyValue(TextElement.FontSizeProperty,(double)size.Value));};

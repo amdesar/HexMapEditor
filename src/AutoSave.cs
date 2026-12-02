@@ -104,6 +104,7 @@ namespace HexMapEditor
             if(version!=null&&SameProjectPath(document.Path,job.Path))document.Version=version;
             if(version!=null)
             {
+                document.Map.LastSavedAppVersion=Version;
                 document.Saved=saved;
                 document.Dirty=!matches&&saved.CheckAll(document.Map);
                 document.FirstSave=false;document.AutoSaveConflict=false;

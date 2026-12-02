@@ -170,7 +170,7 @@ namespace HexMapEditor
             body.Controls.Add(file,0,1);
             var location=new DarkTextBox{Text=path,ReadOnly=true,Dock=DockStyle.Fill,AccessibleName="Pełna ścieżka zapisanego pliku"};
             body.Controls.Add(location,0,2);
-            body.Controls.Add(new Label{Text="Rozmiar pliku: "+new FileInfo(path).Length.ToString("N0")+" B",Dock=DockStyle.Fill},0,3);
+            body.Controls.Add(new Label{Text="Rozmiar pliku: "+FileSizeText(new FileInfo(path).Length),Dock=DockStyle.Fill},0,3);
             if(summary!=null)
             {
                 body.RowStyles.Add(new RowStyle(SizeType.Absolute,40));
@@ -191,6 +191,19 @@ namespace HexMapEditor
             Shown+=(s,e)=>close.Focus();
             open.Click+=(s,e)=>Open(path);
             folder.Click+=(s,e)=>Open(Path.GetDirectoryName(path));
+        }
+
+        internal static string FileSizeText(long bytes)
+        {
+            string[] units={"B","KB","MB","GB"};
+            int unit=0;
+            decimal amount=bytes;
+            while(unit<units.Length-1 && (amount>=1024 || Decimal.Round(amount,1,MidpointRounding.AwayFromZero)>=1024))
+            {
+                amount/=1024;
+                unit++;
+            }
+            return amount.ToString("0.#",System.Globalization.CultureInfo.GetCultureInfo("pl-PL"))+" "+units[unit];
         }
 
         void Open(string path)

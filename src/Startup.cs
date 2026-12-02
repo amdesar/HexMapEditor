@@ -28,7 +28,7 @@ namespace HexMapEditor
             // Constructing it for the first time from a post-dialog callback can reenter
             // a WPF DisableProcessing scope. No libraries, images or document are preloaded.
             preparedNotes=MainWindow.CreateNoteEditor();
-            EditorFactory=(data,file)=>{var notes=preparedNotes;preparedNotes=null;try{return new MainWindow(data,file,true,notes);}catch{if(notes!=null)notes.Dispose();throw;}};
+            EditorFactory=(data,file)=>{var notes=preparedNotes;preparedNotes=null;try{return new MainWindow(data,file,true,notes,presentOnShown:true);}catch{if(notes!=null)notes.Dispose();throw;}};
             CreateWelcome();
             if(launch!=null)
             {

@@ -200,7 +200,7 @@ namespace HexMapEditor
         public MainWindow() : this(NewMap(15,10,"PointyTop"),null,false) {}
         internal MainWindow(MapData initial,string path):this(initial,path,true) {}
         MainWindow(MapData initial,string path,bool prepareLibraries):this(initial,path,prepareLibraries,null){}
-        internal MainWindow(MapData initial,string path,bool prepareLibraries,RichNoteEditor notes)
+        internal MainWindow(MapData initial,string path,bool prepareLibraries,RichNoteEditor notes,bool presentOnShown=false)
         {
             StartupTrace.Write("editor.construct.begin");
             cellDescription=notes??CreateNoteEditor();
@@ -216,11 +216,12 @@ namespace HexMapEditor
             Deactivate+=(s,e)=>CancelNumberDrags(this);
             StartupTrace.Write("editor.construct.shell",this);
             Application.AddMessageFilter(this); Disposed += (s,e) => Application.RemoveMessageFilter(this);
-            Shown += (s,e)=>{PositionOverlays();FitMap();UpdateUI();if(!prepareLibraries){LoadLibraryPresets(true);LoadIcons();LoadObjects();LoadStateLibrary();if(path!=null){AdoptLibraryPanel(activeDocument);RefreshPresetPicker();}}};
+            Shown += (s,e)=>{PositionOverlays();RecalculateFitTransform();UpdateUI();if(!prepareLibraries){LoadLibraryPresets(true);LoadIcons();LoadObjects();LoadStateLibrary();if(path!=null){AdoptLibraryPanel(activeDocument);RefreshPresetPicker();}}};
             Resize += (s, e) => PositionOverlays(); FormClosing += OnFormClosing; KeyDown += OnKeyDown;
             if(prepareLibraries){LoadLibraryPresets(true);LoadIcons();LoadObjects();LoadStateLibrary();if(path!=null){AdoptLibraryPanel(activeDocument);RefreshPresetPicker();}}
             StartupTrace.Write("editor.construct.libraries",this);
-            ConfigureLeftMinimum();PositionOverlays();FitMap();CaptureSavedState(); UpdateUI();
+            ConfigureLeftMinimum();CaptureSavedState();
+            if(!presentOnShown){PositionOverlays();FitMap();UpdateUI();}
             InitAutoSave();
             StartupTrace.Write("editor.construct.ready",this);
         }
@@ -514,6 +515,7 @@ namespace HexMapEditor
                 var expected=!explicitOverwrite&&SameProjectPath(path,document.Path)?document.Version:null;
                 var version=WritePreparedProject(PrepareProjectBytes(document.Map,PresetsForSave(document)),path,allowOverwrite,expected);
                 document.Path=path;document.FirstSave=false;document.Version=version;document.AutoSaveConflict=false;
+                document.Map.LastSavedAppVersion=Version;
                 document.Saved.Capture(document.Map);document.Dirty=false;
                 UpdateTabTitle(document);if(ReferenceEquals(document,activeDocument))UpdateCaption();
                 RecentProjects.Shared.Touch(path);return true;
@@ -521,7 +523,11 @@ namespace HexMapEditor
             catch (Exception ex) { error=ex.Message;return false; }
         }
         internal static ProjectFileVersion WriteProjectData(MapData data,string path,bool allowOverwrite)
-        {return WritePreparedProject(PrepareProjectBytes(data),path,allowOverwrite,null);}
+        {
+            var version=WritePreparedProject(PrepareProjectBytes(data),path,allowOverwrite,null);
+            data.LastSavedAppVersion=Version;
+            return version;
+        }
         internal static byte[] PrepareProjectBytes(MapData data,IEnumerable<TerrainPreset> presets=null)
         {
             var output=MapForSave(data,presets);ValidateMap(output);var serializer=MapLogic.Serializer();

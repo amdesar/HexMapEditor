@@ -27,10 +27,14 @@ namespace HexMapEditor
     internal sealed class HexReport
     {
         internal readonly string Title;
+        readonly string lastSavedLine, exportedByLine;
         internal readonly List<HexReportSection> Sections;
-        internal HexReport(MapData map,HexReportFields fields,bool rich)
+        internal HexReport(MapData map,HexReportFields fields,bool rich,bool firstSave=false)
         {
             Title=map.Name;
+            string version=ProjectMetadata.ValidVersion(map.LastSavedAppVersion);
+            lastSavedLine="Mapa ostatnio zapisana w: "+(firstSave?"jeszcze niezapisana":version==null?"nieznana":"HexMapEditor "+version);
+            exportedByLine="Raport wyeksportowany przez: HexMapEditor "+MainWindow.Version;
             Sections=new List<HexReportSection>();
             var objects=fields.HasFlag(HexReportFields.Objects)
                 ?map.Objects.ToLookup(obj=>ObjectGeometry.Hit(map,new PointF(obj.X,obj.Y)),obj=>obj.Name)
@@ -64,15 +68,22 @@ namespace HexMapEditor
 
         internal IEnumerable<RichNode> Blocks()
         {
-            yield return TitleBlock();
+            foreach(var block in HeaderBlocks())yield return block;
             for(int i=0;i<Sections.Count;i++)
                 foreach(var block in SectionBlocks(Sections[i],i!=0))yield return block;
         }
-        internal RichNode TitleBlock()
+        internal IEnumerable<RichNode> HeaderBlocks()
         {
             var title=Paragraph(Title,size:24,bold:true);
             title.Kind="report-title";
-            return title;
+            yield return title;
+            var saved=Paragraph(lastSavedLine);
+            saved.Kind="report-metadata";
+            yield return saved;
+            var exported=Paragraph(exportedByLine);
+            exported.Kind="report-metadata";
+            exported.Marker="separator";
+            yield return exported;
         }
         internal IEnumerable<RichNode> SectionBlocks(HexReportSection section,bool separate)
         {
@@ -103,7 +114,10 @@ namespace HexMapEditor
         {
             using(var target=new StreamWriter(path,false,new UTF8Encoding(false)))
             {
-                target.WriteLine(Title);target.WriteLine();
+                target.WriteLine(Title);
+                target.WriteLine(lastSavedLine);
+                target.WriteLine(exportedByLine);
+                target.WriteLine();
                 for(int i=0;i<Sections.Count;i++)
                 {
                     var section=Sections[i];
@@ -149,7 +163,7 @@ namespace HexMapEditor
                 {
                     if(RunModal(()=>dialog.ShowDialog(this))!=DialogResult.OK)return;
                     var format=dialog.Format;
-                    var report=new HexReport(map,dialog.Fields,format!=HexReportFormat.Txt);
+                    var report=new HexReport(map,dialog.Fields,format!=HexReportFormat.Txt,needsFirstSave);
                     if(report.Sections.Count==0)
                     {
                         ShowEditorMessage("Brak heksów z wybranymi informacjami.","Eksport informacji",MessageBoxButtons.OK,MessageBoxIcon.Information);

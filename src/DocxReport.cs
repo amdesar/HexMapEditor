@@ -132,14 +132,16 @@ namespace HexMapEditor
             string alignment=node.Alignment=="Justify"?"both":(node.Alignment??"Left").ToLowerInvariant();
             bool title=node.Kind=="report-title";
             bool heading=node.Kind=="report-heading";
+            bool metadata=node.Kind=="report-metadata";
+            bool endOfHeader=metadata&&node.Marker=="separator";
             var properties=new XElement(W+"pPr",
-                title||heading&&node.Bold||node.Kind=="report-description"?new XElement(W+"keepNext"):null,
-                title||heading?new XElement(W+"keepLines"):null,
+                title||metadata||heading&&node.Bold||node.Kind=="report-description"?new XElement(W+"keepNext"):null,
+                title||metadata||heading?new XElement(W+"keepLines"):null,
                 list==0?null:new XElement(W+"numPr",Value("ilvl",0),Value("numId",list)),
-                title||heading&&node.Marker=="separator"?
-                    new XElement(W+"pBdr",new XElement(W+(title?"bottom":"top"),new XAttribute(W+"val","single"),new XAttribute(W+"sz",4),
+                endOfHeader||heading&&node.Marker=="separator"?
+                    new XElement(W+"pBdr",new XElement(W+(endOfHeader?"bottom":"top"),new XAttribute(W+"val","single"),new XAttribute(W+"sz",4),
                         new XAttribute(W+"space",4),new XAttribute(W+"color","AAB4BF"))):null,
-                new XElement(W+"spacing",new XAttribute(W+"before",heading?150:0),new XAttribute(W+"after",title?200:85)),
+                new XElement(W+"spacing",new XAttribute(W+"before",heading?150:0),new XAttribute(W+"after",endOfHeader?200:85)),
                 indent==0||list!=0?null:new XElement(W+"ind",new XAttribute(W+"left",indent*320)),Value("jc",alignment));
             var paragraph=new XElement(W+"p",properties);
             foreach(var child in node.Children)

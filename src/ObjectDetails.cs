@@ -21,6 +21,7 @@ namespace HexMapEditor
         PictureBox objectThumbnail;
         FlowLayoutPanel stateTiles;
         Button addStateTile,instanceDelete,memberDetach;
+        Label maskedState;
         TableLayoutPanel instanceLayout;
         Panel detailBody;
         bool arrangingDetails;
@@ -66,7 +67,7 @@ namespace HexMapEditor
         }
         TableLayoutPanel PropertyTable(Control parent){var t=new TableLayoutPanel{ColumnCount=2,Padding=new Padding(4)};t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,111));t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));parent.Controls.Add(t);return t;}
         static void EnsurePropertyRows(TableLayoutPanel table,int row){while(table.RowStyles.Count<=row)table.RowStyles.Add(new RowStyle(SizeType.AutoSize));}
-        void PropertyRow(TableLayoutPanel t,int row,string label,Control input){EnsurePropertyRows(t,row);SetDetailRowHeight(t,row,36);t.Controls.Add(new Label{Text=label,AutoSize=true,Anchor=AnchorStyles.Left},0,row);input.Dock=DockStyle.Fill;input.Margin=new Padding(4,3,4,3);input.MinimumSize=new Size(0,26);input.AccessibleName="Obiekt/grupa: "+label;t.Controls.Add(input,1,row);}
+        void PropertyRow(TableLayoutPanel t,int row,string label,Control input){EnsurePropertyRows(t,row);SetDetailRowHeight(t,row,36);t.Controls.Add(new DetailCaption{Text=label,AutoSize=true,Anchor=AnchorStyles.Left},0,row);input.Dock=DockStyle.Fill;input.Margin=new Padding(4,3,4,3);input.MinimumSize=new Size(0,26);input.AccessibleName="Obiekt/grupa: "+label;t.Controls.Add(input,1,row);}
         void SpanRow(TableLayoutPanel t,int row,Control input){EnsurePropertyRows(t,row);input.Dock=DockStyle.Fill;input.Margin=new Padding(4,5,4,5);t.Controls.Add(input,0,row);t.SetColumnSpan(input,2);}
         static void SetDetailRowHeight(TableLayoutPanel table,int row,int height)
         {
@@ -96,7 +97,7 @@ namespace HexMapEditor
         }
         static Label DetailSection(string title)
         {
-            var heading=new Label{Text=title,AutoSize=false,Height=28,TextAlign=ContentAlignment.MiddleLeft};
+            var heading=new DetailCaption{Text=title,AutoSize=false,Height=28,TextAlign=ContentAlignment.MiddleLeft};
             heading.Font=new Font("Segoe UI",12,FontStyle.Bold);
             heading.Disposed+=(s,e)=>heading.Font.Dispose();
             return heading;
@@ -124,7 +125,7 @@ namespace HexMapEditor
             var summary=new TableLayoutPanel{ColumnCount=2,RowCount=2,Height=60};
             summary.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));summary.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,64));
             var metadataFont=DetailMetadataFont();
-            objectTerrain=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Font=metadataFont};
+            objectTerrain=new DetailCaption{Dock=DockStyle.Fill,Font=metadataFont};
             memberToGroup=new LinkLabel{Dock=DockStyle.Fill,LinkColor=Color.LightSteelBlue,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,Font=metadataFont};
             summary.Disposed+=(s,e)=>metadataFont.Dispose();
             memberToGroup.LinkClicked+=(s,e)=>{var obj=SingleSelectedObject();var group=obj==null?null:GroupRules.For(map,obj.Id);if(group!=null)SelectGroup(group);};
@@ -145,6 +146,8 @@ namespace HexMapEditor
             };
             tips.SetToolTip(addStateTile,"Kliknij, aby utworzyć stan. Prawy przycisk: Dodaj stan z biblioteki.");
             AttachStateRestoreMenu(addStateTile);stateTiles.Controls.Add(addStateTile);
+            maskedState=new DetailCaption{Text="???",Height=30,Width=96,Visible=false};
+            stateTiles.Controls.Add(maskedState);
 
             SpanRow(instanceLayout,4,DetailSection("Rozmiar i właściwości"));
             PropertyRow(instanceLayout,5,"Rozmiar",PropertyLine(objectSize,
@@ -176,9 +179,11 @@ namespace HexMapEditor
         }
         int StateRowsHeight(int width)
         {
+            if(objectSize.Masked)return 30+maskedState.Margin.Vertical+stateTiles.Margin.Vertical;
             int rows=1,x=0;
             foreach(Control tile in stateTiles.Controls)
             {
+                if(tile==maskedState)continue;
                 int advance=tile.Width+tile.Margin.Horizontal;
                 if(x!=0&&x+advance>width){rows++;x=0;}
                 x+=advance;
@@ -312,6 +317,7 @@ namespace HexMapEditor
             objectTerrain.Text=masked?"Obiekt ukryty przez mgłę":cell<0?"Poza mapą":
                 CellMasked(cell)?"Teren ukryty":MapLogic.IsUnpainted(map.Cells[cell])?"Brak terenu":map.Cells[cell].Terrain;
             objectThumbnail.Image=masked?null:AssetBitmap(map.IconAssets.First(a=>a.Id==obj.AssetId),false);
+            objectSize.Masked=masked;
             objectSize.Value=masked?8:(decimal)obj.Size;
             objectLocked.Checked=!masked&&obj.Locked;
             objectReveal.Checked=!masked&&obj.RevealsFog;
@@ -322,12 +328,14 @@ namespace HexMapEditor
             objectLightRadius.Parent.Visible=objectLight.Checked;
             objectReveal.Enabled=!masked&&GroupRules.Allows(map,obj.Side);
             objectRadius.Enabled=objectReveal.Enabled;
-            foreach(Button b in stateTiles.Controls)
+            foreach(var b in stateTiles.Controls.OfType<Button>())
             {
+                b.Visible=!masked;
                 bool chosen=!masked&&(string)b.Tag==obj.Side;
                 b.FlatAppearance.BorderSize=chosen?3:1;
                 b.FlatAppearance.BorderColor=chosen?ChoiceStyle.ActiveBorder:Color.Gray;
             }
+            maskedState.Visible=masked;
             var membership=GroupRules.For(map,obj.Id);
             memberToGroup.Text=masked?"":membership==null?"Brak grupy":membership.Name;
             memberToGroup.Links.Clear();
@@ -335,7 +343,7 @@ namespace HexMapEditor
             memberDetach.Visible=!masked&&membership!=null;
             var overrides=GroupRules.Used(membership,obj.Id);
             effectiveLabel.Visible=!masked&&overrides!=0;
-            effectiveLabel.Text=overrides==0?"":"Edytujesz wartości indywidualne. Grupa ustala: "+
+            effectiveLabel.Text=masked||overrides==0?"":"Edytujesz wartości indywidualne. Grupa ustala: "+
                 String.Join(", ",GroupRules.Columns.Select((column,i)=>new{column,i}).Where(x=>(overrides&x.column)!=0).Select(x=>GroupRules.ColumnNames[x.i].ToLowerInvariant()))+".";
         }
     }

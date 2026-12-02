@@ -27,8 +27,14 @@ namespace HexMapEditor
         internal Func<string,decimal,decimal> TextNormalizer;
         internal Func<decimal,decimal> ValueNormalizer;
         internal string Suffix="";
+        bool masked;
+        internal bool Masked
+        {
+            get { return masked; }
+            set { if(masked==value)return;masked=value;Invalidate(); }
+        }
         public decimal Value{get{return current;}set{decimal next=Math.Max(min,Math.Min(max,Decimal.Round(ValueNormalizer==null?value:ValueNormalizer(value),precision,MidpointRounding.AwayFromZero)));bool changed=next!=current;current=next;if(!editing||finishing)input.Text=Format();Invalidate();if(changed&&ValueChanged!=null)ValueChanged(this,EventArgs.Empty);}}
-        public override string Text{get{return editing?input.Text:Format();}set{if(input!=null)input.Text=value;}}
+        public override string Text{get{return masked?"???":editing?input.Text:Format();}set{if(input!=null)input.Text=value;}}
         internal bool IsEditing{get{return editing||scrubbing;}}
         internal void CancelDrag(){if(down||scrubbing){down=false;Finish(true);Capture=false;}}
         string Format(){return current.ToString("F"+precision,CultureInfo.CurrentCulture);}
@@ -43,8 +49,8 @@ namespace HexMapEditor
                 drafts.Record(lastDraft);lastDraft=input.Text;
             };
             input.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Enter){CommitText();e.Handled=e.SuppressKeyPress=true;}else if(e.KeyCode==Keys.Escape){Finish(true);e.Handled=e.SuppressKeyPress=true;}};
-            input.Validating+=(s,e)=>CommitText();
-            input.LostFocus+=(s,e)=>{if(editing&&!ContainsFocus)CommitText();};
+            // Let WinForms select the next field before hiding the inner text box.
+            input.LostFocus+=(s,e)=>{if(editing&&!finishing)CommitText();};
             EnabledChanged+=(s,e)=>{if(!Enabled)Finish(true);Invalidate();};
             var tip=new ToolTip();tip.SetToolTip(this,"Kliknij, aby wpisać. Przeciągaj poziomo po przekroczeniu progu. Enter zatwierdza, Escape przywraca. Strzałki działają z fokusem.");Disposed+=(s,e)=>tip.Dispose();
         }
@@ -99,8 +105,14 @@ namespace HexMapEditor
         protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture&&down){down=false;Finish(true);}base.OnMouseCaptureChanged(e);}
         protected override void OnMouseEnter(EventArgs e){hover=true;Invalidate();base.OnMouseEnter(e);}
         protected override void OnMouseLeave(EventArgs e){hover=false;Invalidate();base.OnMouseLeave(e);}
-        protected override void OnEnter(EventArgs e){base.OnEnter(e);if(!finishing&&!down&&!editing)BeginText();Invalidate();}
-        protected override void OnLeave(EventArgs e){if(editing&&!ContainsFocus)CommitText();if(scrubbing)Finish(true);base.OnLeave(e);Invalidate();}
+        protected override void OnGotFocus(EventArgs e)
+        {
+            base.OnGotFocus(e);
+            if(!finishing&&!down&&!editing)
+                BeginInvoke((Action)(()=>{if(Focused&&!finishing&&!down&&!editing)BeginText();}));
+            Invalidate();
+        }
+        protected override void OnLeave(EventArgs e){if(scrubbing)Finish(true);base.OnLeave(e);Invalidate();}
         protected override void OnLayout(LayoutEventArgs e){base.OnLayout(e);input.SetBounds(6,Math.Max(3,(Height-input.PreferredHeight)/2),Math.Max(10,Width-12-(Suffix.Length>0?14:0)),input.PreferredHeight);}
         protected override bool ProcessCmdKey(ref Message msg,Keys keys)
         {
@@ -109,12 +121,20 @@ namespace HexMapEditor
             if(keys==Keys.Enter&&editing){CommitText();return true;}
             if((down||scrubbing)&&(keys==(Keys.Control|Keys.Z)||keys==(Keys.Control|Keys.Y)))return true;
             if(keys==Keys.Escape&&IsEditing){Finish(true);return true;}
-            if(keys==Keys.Tab||keys==(Keys.Shift|Keys.Tab)){if(!CommitText())return true;return base.ProcessCmdKey(ref msg,keys);}
             if((keys==Keys.Up||keys==Keys.Down)&&ContainsFocus){if(editing&&!CommitText())return true;Start();scrubbing=true;Value=current+(keys==Keys.Up?step:-step);Finish(false);BeginText();return true;}
             return base.ProcessCmdKey(ref msg,keys);
         }
         protected override void OnMouseWheel(MouseEventArgs e){if(ContainsFocus){Start();scrubbing=true;Value=current+(e.Delta>0?step:-step);Finish(false);}base.OnMouseWheel(e);}
-        protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);using(var p=new Pen(!Enabled?Color.FromArgb(57,61,70):IsEditing?Color.FromArgb(89,136,183):hover?Color.FromArgb(112,123,144):Color.FromArgb(76,83,98)))e.Graphics.DrawRectangle(p,0,0,Width-1,Height-1);if(!editing)TextRenderer.DrawText(e.Graphics,Format(),Font,new Rectangle(5,1,Width-10-(Suffix.Length>0?14:0),Height-2),Enabled?ForeColor:EditorTheme.DisabledText,TextFormatFlags.Right|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);if(Suffix.Length>0)TextRenderer.DrawText(e.Graphics,Suffix,Font,new Rectangle(Width-17,1,14,Height-2),Enabled?ForeColor:EditorTheme.DisabledText,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);}
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using(var border=new Pen(!Enabled?Color.FromArgb(57,61,70):IsEditing?Color.FromArgb(89,136,183):hover?Color.FromArgb(112,123,144):Color.FromArgb(76,83,98)))
+                e.Graphics.DrawRectangle(border,0,0,Width-1,Height-1);
+            Color textColor=Enabled?ForeColor:EditorTheme.DisabledText;
+            const TextFormatFlags flags=TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding;
+            if(!editing)TextRenderer.DrawText(e.Graphics,Text,Font,new Rectangle(5,1,Width-10-(Suffix.Length>0?14:0),Height-2),textColor,flags|TextFormatFlags.Right);
+            if(Suffix.Length>0)TextRenderer.DrawText(e.Graphics,Suffix,Font,new Rectangle(Width-17,1,14,Height-2),textColor,flags);
+        }
     }
     internal sealed class NumberSteps<T>
     {

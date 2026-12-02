@@ -11,6 +11,7 @@ namespace HexMapEditor
         TableLayoutPanel groupLayout;
         DetailNameHeader groupName;
         ComboBox groupState;
+        Label maskedGroupState;
         Button commonSize, offsetSize;
         ScrubNumber groupSize, groupRadius, groupLightRadius;
         CheckBox groupFrame, groupReveal, groupLight, groupLock;
@@ -33,7 +34,12 @@ namespace HexMapEditor
 
             groupState = new ComboBox { DropDownStyle=ComboBoxStyle.DropDownList,DrawMode=DrawMode.OwnerDrawFixed };
             groupState.DrawItem+=DrawGroupState;
-            PropertyRow(groupLayout,3,"Stan",groupState);
+            maskedGroupState=new DetailCaption{Text="???",Dock=DockStyle.Fill,Visible=false};
+            var groupStateSlot=new Panel();
+            groupState.Dock=DockStyle.Fill;
+            groupStateSlot.Controls.Add(groupState);
+            groupStateSlot.Controls.Add(maskedGroupState);
+            PropertyRow(groupLayout,3,"Stan",groupStateSlot);
             groupSize = new ScrubNumber { Minimum=-1016, Maximum=1024, Width=57 };
             commonSize=SizeAction("≡","Rozmiar wspólny",()=>SetGroupSizeMode("Common"));
             offsetSize=SizeAction("±","Przesunięcie rozmiaru",()=>SetGroupSizeMode("Offset"));
@@ -49,7 +55,7 @@ namespace HexMapEditor
             PropertyRow(groupLayout,6,"Pole widzenia",PropertyLine(WidthAlignedSwitch(groupLight),RadiusControl(groupLightRadius)));
             PropertyRow(groupLayout,7,"Blokada ruchu",PropertyLine(WidthAlignedSwitch(groupLock)));
             SpanRow(groupLayout,8,DetailSection("Ustawienia indywidualne"));
-            SpanRow(groupLayout,9,new Label { Text="Włącz, aby użyć wartości grupy.",AutoSize=true });
+            SpanRow(groupLayout,9,new DetailCaption { Text="Włącz, aby użyć wartości grupy.",AutoSize=true });
             groupMatrix = new MemberMatrix("Użyj wartości grupy");
             groupMatrix.ColumnClicked = property => EditGroup("column",g=>{
                 var eligible=property==GroupProperty.Fog?map.Objects.Where(o=>g.Members.Contains(o.Id)&&
@@ -65,6 +71,8 @@ namespace HexMapEditor
             Amber(dissolve);
             SpanRow(groupLayout,12,dissolve);
             SpanRow(groupLayout,13,PropertyButton("Usuń grupę i wszystkie obiekty",ConfirmDeleteSelectedObjects,true));
+            SetDetailRowHeight(groupLayout,12,40);
+            SetDetailRowHeight(groupLayout,13,40);
 
             groupState.SelectedIndexChanged += (s,e) => { var state=groupState.SelectedItem as ObjectStateDefinition;if(state!=null)EditGroup("state",g=>g.StateId=state.Id,false); };
             groupSize.ValueChanged += (s,e)=>EditGroup("size",g=>g.SizeValue=(float)groupSize.Value,true);
@@ -119,12 +127,18 @@ namespace HexMapEditor
             groupLayout.Enabled=!masked;
             groupName.Display(group.Id,masked?"":group.Name,masked?"???":group.Name,null,
                 !masked&&group.FrameEnabled?ColorTranslator.FromHtml(group.FrameColor):ChoiceStyle.ActiveBorder,!masked,!masked&&group.FrameEnabled);
+            groupState.Visible=!masked;
+            maskedGroupState.Visible=masked;
+            groupSize.Masked=masked;
             if(masked)
             {
                 groupFrame.Checked=groupReveal.Checked=groupLight.Checked=groupLock.Checked=false;
                 groupFrameColor.Visible=false;
                 groupState.SelectedIndex=-1;
                 groupSize.Minimum=-1016;groupSize.Value=0;
+                ChoiceStyle.Apply(commonSize,false);ChoiceStyle.Apply(offsetSize,false);
+                commonSize.AccessibleDescription=offsetSize.AccessibleDescription=null;
+                groupRadius.Value=groupLightRadius.Value=0;
                 groupRadius.Parent.Visible=groupLightRadius.Parent.Visible=false;
                 groupMatrix.Hide();
                 return;

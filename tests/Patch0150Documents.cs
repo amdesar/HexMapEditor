@@ -47,7 +47,8 @@ namespace HexMapEditor.Tests
                                 throw new InvalidDataException("Brak powiązania z następnym akapitem: "+expected);
                     }
                     var text=File.ReadAllText(P("Heksy.txt"));
-                    if(!text.StartsWith("Tytuł mapy Żółw"+Environment.NewLine+Environment.NewLine+"----------------")||
+                    if(!text.StartsWith("Tytuł mapy Żółw"+Environment.NewLine)||
+                        !text.Contains(Environment.NewLine+Environment.NewLine+"----------------")||
                         !text.Contains("A10 — Żółw 10")||!text.Contains("Łącze na następnej stronie"))throw new InvalidDataException("Układ TXT lub znaki.");
                     var longMap=Board(3);
                     longMap.Cells[9].Description=String.Join("\n",Enumerable.Repeat("Długi opis żółwia",90));

@@ -71,7 +71,8 @@ namespace HexMapEditor
             using(var writer=new PdfReportWriter())
             {
                 writer.document.Info.Title=report.Title;
-                foreach(var band in writer.Layout(report.TitleBlock(),ContentsWidth))writer.Place(band);
+                foreach(var block in report.HeaderBlocks())
+                    foreach(var band in writer.Layout(block,ContentsWidth))writer.Place(band);
                 writer.Place(new Band(16,(g,x,y)=>g.DrawLine(TableEdge,x,y+4,x+ContentsWidth,y+4)));
                 for(int i=0;i<report.Sections.Count;i++)
                     writer.WriteSection(report.SectionBlocks(report.Sections[i],i!=0));
