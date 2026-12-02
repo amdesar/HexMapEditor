@@ -260,14 +260,14 @@ namespace HexMapEditor.Tests
 
         static void Compat()
         {
-            var versions=new[]{"0.13.4","0.13.5","0.13.6"};
+            var versions=new[]{"0.13.4","0.13.5","0.13.6","0.14.1"};
             foreach(var version in versions)
             {
                 string original=P(Path.Combine("legacy-"+version,"original.hexmap"));
                 var map=MainWindow.ReadProjectData(original);
                 Check(map.LastSavedAppVersion==version,"Original version differs: "+map.LastSavedAppVersion);
                 Check(map.Cells[0].RichDescription!=null&&map.Cells[0].Texture!=null&&map.Cells[0].IconId!=null&&
-                    map.Cells[1].Fog&&map.Cells[2].Darkness&&map.Objects.Count==1&&map.Background!=null&&
+                    map.Cells[1].Fog&&map.Cells[2].Darkness&&map.Objects.Count==1&&map.Background!=null&&map.Ink.Count==1&&
                     map.Presets.Single().Terrains[0].Variants[0].Weight==(version=="0.13.4"?1:39),"Source map missed representative features");
                 string hash=ProjectHash(original),copy=P(version+".hexmap");
                 MainWindow.WriteProjectData(map,copy,false);

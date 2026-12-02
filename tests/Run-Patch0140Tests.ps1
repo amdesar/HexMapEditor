@@ -6,10 +6,12 @@ $run=Join-Path $PSScriptRoot ('_work/patch-0140-'+$Case+'-'+[Guid]::NewGuid().To
 $exe=Join-Path $run 'Patch0140Tests.exe'
 if ($Case -eq 'compat') {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    foreach ($pair in @(@('0.13.4','06e12c1'),@('0.13.5','14fb266'),@('0.13.6','4d2b845'))) {
+    foreach ($pair in @(@('0.13.4','06e12c1'),@('0.13.5','14fb266'),@('0.13.6','4d2b845'),@('0.14.1','44b46cd'))) {
         $fixture=Join-Path $run ('legacy-'+$pair[0])
         $archive=$fixture+'.zip'
-        git -C $root archive --format=zip "--output=$archive" $pair[1] Build.ps1 src assets/app/icon.ico
+        $paths=@('Build.ps1','src','assets/app/icon.ico')
+        if($pair[0] -eq '0.14.1'){$paths+='third_party/PDFsharp'}
+        git -C $root archive --format=zip "--output=$archive" $pair[1] @paths
         if ($LASTEXITCODE -ne 0) { throw "Nie można odczytać historycznego kompilatora $($pair[1])." }
         [IO.Compression.ZipFile]::ExtractToDirectory($archive,$fixture)
         $writer=Join-Path $fixture 'LegacyWriter.exe'

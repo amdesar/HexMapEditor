@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -84,12 +86,52 @@ namespace HexMapEditor.Tests
                 }
             }
         }
+        static void ClipMasks()
+        {
+            foreach(var orientation in new[]{"PointyTop","FlatTop"})
+            {
+                var map=MainWindow.CreateProjectData(9,8,orientation,"Próba obrysu",PresetCatalog.Default());
+                for(int i=0;i<map.Cells.Count;i++)
+                {
+                    map.Cells[i].Darkness=i%3==0;map.Cells[i].Fog=i%2==0;
+                }
+                using(var window=new MainWindow(map,null,false,null))
+                using(var transform=new Matrix())
+                foreach(bool fog in new[]{true,false})
+                foreach(bool dark in new[]{true,false})
+                {
+                    Field("previewWithoutFog").SetValue(window,!fog);
+                    Field("hideDarkness").SetValue(window,!dark);
+                    foreach(var bounds in new[]{new RectangleF(-45,-20,85,69),new RectangleF(103,46,89,80),
+                        new RectangleF(350,288,360,451),new RectangleF(-918,-65,51,81)})
+                    using(var original=new Region())
+                    using(var actual=(Region)Method("VisibleObjectRegion",2).Invoke(window,new object[]{bounds,false}))
+                    {
+                        for(int i=0;i<map.Cells.Count;i++)if(fog&&map.Cells[i].Fog||dark&&map.Cells[i].Darkness)
+                            using(var hex=ObjectGeometry.Hex(map,BrushGeometry.Center(map,i%map.Columns,i/map.Columns),28.03f))
+                                original.Exclude(hex);
+                        original.Intersect(bounds);original.Xor(actual);
+                        if(original.GetRegionScans(transform).Any(scan=>scan.Width>.001&&scan.Height>.001))
+                            throw new InvalidOperationException("Mask clipping changed the old region.");
+                    }
+                }
+            }
+            Console.WriteLine("clip PASS");
+        }
         static void Profile(MapData map,bool near,bool fog,bool dark)
         {
             using(var window=new MainWindow(map,null,false,null))
             using(var timer=new Timer{Interval=16})
             {
+                // This timed sequence owns only synthetic movement. Clicking outside
+                // the test form must not terminate the sequence halfway through.
+                var deactivate=typeof(Form).GetFields(BindingFlags.Static|BindingFlags.NonPublic)
+                    .Single(field=>field.Name.Replace("_","").ToLowerInvariant().Contains("deactivate")&&field.FieldType==typeof(object));
+                var handlers=(EventHandlerList)typeof(Component).GetProperty("Events",Instance).GetValue(window,null);
+                var key=deactivate.GetValue(null);
+                if(handlers[key]!=null)handlers.RemoveHandler(key,handlers[key]);
                 var mover=map.Objects[0];var initial=new PointF(mover.X,mover.Y);
+                int samples=near&&fog!=dark?4:32;
                 var oldFog=map.Cells.Select(cell=>cell.Fog).ToArray();
                 var canvas=(Control)Field("canvas").GetValue(window);
                 float zoom=0;
@@ -132,7 +174,7 @@ namespace HexMapEditor.Tests
                 timer.Tick+=(s,e)=>{
                     try
                     {
-                        if(n==100)
+                        if(n==samples)
                         {
                             timer.Stop();
                             Method("FinishObjectGesture",1).Invoke(window,new object[]{true});
@@ -155,7 +197,7 @@ namespace HexMapEditor.Tests
                             window.Close();return;
                         }
                         n++;
-                        double t=n/100.0;
+                        double t=(double)n/samples;
                         point=new Point(start.X+(int)Math.Round((160*t+12*Math.Sin(t*10))*zoom),
                             start.Y+ (int)Math.Round((100*Math.Sin(t*5)+140*t)*zoom));
                         double before=clock.Elapsed.TotalMilliseconds;
@@ -175,6 +217,7 @@ namespace HexMapEditor.Tests
             {
                 Application.EnableVisualStyles();
                 if(args[0]=="cost"){Cost();return 0;}
+                if(args[0]=="clip"){ClipMasks();return 0;}
                 if(args[0]=="fixture")
                 {
                     File.WriteAllBytes(Path.Combine(Root,"Profil 0150.hexmap"),MainWindow.PrepareProjectBytes(Board()));
@@ -182,8 +225,9 @@ namespace HexMapEditor.Tests
                 }
                 Console.WriteLine("view,fog,dark,hexes,lastPaint,intervals,median,p95,max,moveMedian,moveP95,moveMax,reveal,zoom");
                 if(args[0]=="single"){Profile(Board(),false,true,true);return 0;}
-                foreach(bool near in new[]{false,true})foreach(bool fog in new[]{true,false})foreach(bool dark in new[]{true,false})
-                    Profile(Board(),near,fog,dark);
+                bool[] views=args.Length>1?new[]{args[1]=="near"}:new[]{false,true};
+                foreach(bool near in views)foreach(bool fog in new[]{true,false})foreach(bool dark in new[]{true,false})
+                    if(args.Length<3||args[2]!="control"||!(fog&&dark))Profile(Board(),near,fog,dark);
                 return 0;
             }
             catch(Exception error){Console.Error.WriteLine(error);return 1;}

@@ -31,6 +31,7 @@
 | 0.13.6 | Podgląd gumki podczas gestu, zapis osadzonego presetu, import grafik z otwartych map i raport odwołań do oryginałów |
 | 0.14.0 | Eksport projektu, użytych grafik, obrazu i informacji o heksach, uproszczona Library, filtr importu i globalny zakres gumki |
 | 0.14.1 | Rozmiary narzędzi, kotwica rysunku przy zmianie siatki, dopracowane eksporty i upuszczanie obrazów na opis |
+| 0.15.0 | Lokalne maskowanie obrysów obiektów, odrysowanie prawego panelu przy zmianie szerokości i czytelniejszy wynik eksportu |
 | 1.0.0 | Wyłącznie oznaczenia wersji, bez nowych zmian funkcjonalnych/stylistycznych |
 
 Wszystkie funkcje, poprawki i audyty kończą się przed1.0. Od1.0 nowsze wydania mają otwierać mapy/presety/biblioteki1.0 i kolejnych publicznych wersji. Nie wdrażamy teraz systemu przyszłych migracji ani konwersji0.x.

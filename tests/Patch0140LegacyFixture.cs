@@ -35,7 +35,17 @@ namespace HexMapEditor.Tests
             description.Blocks.Add(new RichNode{Kind="paragraph",Children=new List<RichNode>{new RichNode{Kind="run",Text="Zażółć gęślą jaźń",Bold=true},NoteImages.FromBytes(png)}});
             map.Cells[0].RichDescription=MapLogic.Serializer().Serialize(description);
             map.Cells[0].Description=NoteCodec.Plain(map.Cells[0].RichDescription);map.Cells[0].NotesFormat="richDocument1";
+            map.Ink.Add(new InkStroke{Width=10,Points={new InkPoint(new PointF(10,12)),new InkPoint(new PointF(28,16))}});
             MainWindow.WriteProjectData(map,args[0],false);
+            if(args.Length>1)
+            {
+                string library=args[1];
+                PresetCatalog.Write(map.Presets[0],Path.Combine(library,"Terrains","Presets"),false);
+                var previous=Path.Combine(library,"Terrains","Graphics");
+                Directory.CreateDirectory(previous);
+                var item=TerrainGraphicLibrary.Prepare(previous,null,graphic.Name,graphic,new TerrainGraphic[0]);
+                new TerrainGraphicChange{After=item}.Write(true);
+            }
             Console.WriteLine(MainWindow.Version+" -> "+args[0]);
         }
     }
