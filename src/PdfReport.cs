@@ -71,27 +71,44 @@ namespace HexMapEditor
             using(var writer=new PdfReportWriter())
             {
                 writer.document.Info.Title=report.Title;
-                var blocks=report.Blocks().ToList();
-                for(int i=0;i<blocks.Count;i++)
-                {
-                    var block=blocks[i];
-                    var bands=writer.Layout(block,ContentsWidth);
-                    if(block.Kind=="report-heading")
-                    {
-                        var title=bands.ToList();
-                        double firstContent=block.Bold?writer.Layout(blocks[i+1],ContentsWidth).First().Height:0;
-                        double gap=block.Marker=="separator"?12:0;
-                        if(writer.graphics!=null&&writer.position+gap+title.Sum(b=>b.Height)+firstContent>PageHeight-Margin)
-                            writer.EndPage();
-                        if(gap!=0&&writer.graphics!=null)
-                            writer.Place(new Band(gap,(g,x,y)=>g.DrawLine(TableEdge,x,y+3,x+ContentsWidth,y+3)));
-                        bands=title;
-                    }
-                    foreach(var band in bands)writer.Place(band);
-                }
+                foreach(var band in writer.Layout(report.TitleBlock(),ContentsWidth))writer.Place(band);
+                writer.Place(new Band(16,(g,x,y)=>g.DrawLine(TableEdge,x,y+4,x+ContentsWidth,y+4)));
+                for(int i=0;i<report.Sections.Count;i++)
+                    writer.WriteSection(report.SectionBlocks(report.Sections[i],i!=0));
                 writer.EndPage();
                 writer.document.Save(path);
             }
+        }
+        void WriteSection(IEnumerable<RichNode> section)
+        {
+            var blocks=section.ToArray();
+            var layout=blocks.Select(block=>Layout(block,ContentsWidth).ToArray()).ToArray();
+            double height=layout.Sum(bands=>bands.Sum(b=>b.Height));
+            double gap=blocks[0].Marker=="separator"?12:0;
+            double opening=layout[0].Sum(b=>b.Height)+
+                (layout.Length<2?0:blocks[1].Kind=="report-description"?
+                    layout[1].Sum(b=>b.Height)+FirstContent(layout,2):FirstContent(layout,1));
+            double required=height<=ContentsHeight?height:opening;
+            if(graphics!=null&&position+gap+required>PageHeight-Margin)EndPage();
+            if(gap!=0&&graphics!=null)
+                Place(new Band(gap,(g,x,y)=>g.DrawLine(TableEdge,x,y+3,x+ContentsWidth,y+3)));
+            for(int i=0;i<layout.Length;i++)
+            {
+                if(blocks[i].Kind=="report-description"&&i>1&&graphics!=null&&
+                    position+layout[i].Sum(b=>b.Height)+FirstContent(layout,i+1)>PageHeight-Margin)
+                    EndPage();
+                foreach(var band in layout[i])Place(band);
+            }
+        }
+        static double FirstContent(Band[][] layout,int start)
+        {
+            double height=0;
+            for(int i=start;i<layout.Length;i++)foreach(var band in layout[i])
+            {
+                height+=band.Height;
+                if(band.Draw!=null)return height;
+            }
+            return height;
         }
         public void Dispose()
         {
@@ -251,7 +268,7 @@ namespace HexMapEditor
         {
             byte[] data=NoteImages.Validate(image);
             double ratio=(double)DocxReport.Dimension(data,20)/DocxReport.Dimension(data,16);
-            double w=Math.Min(Math.Min(width,image.DisplayWidth*.75),(ContentsHeight-8)/ratio),h=w*ratio;
+            double w=Math.Min(Math.Min(width,image.DisplayWidth*.75),(ContentsHeight-72)/ratio),h=w*ratio;
             return new Band(h+4,(g,x,y)=>{
                 using(var stream=new MemoryStream(data,false))
                 using(var bitmap=XImage.FromStream(stream))

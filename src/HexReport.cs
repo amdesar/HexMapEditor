@@ -64,28 +64,36 @@ namespace HexMapEditor
 
         internal IEnumerable<RichNode> Blocks()
         {
-            yield return Paragraph(Title,size:24,bold:true);
-            bool separate=false;
-            foreach(var section in Sections)
+            yield return TitleBlock();
+            for(int i=0;i<Sections.Count;i++)
+                foreach(var block in SectionBlocks(Sections[i],i!=0))yield return block;
+        }
+        internal RichNode TitleBlock()
+        {
+            var title=Paragraph(Title,size:24,bold:true);
+            title.Kind="report-title";
+            return title;
+        }
+        internal IEnumerable<RichNode> SectionBlocks(HexReportSection section,bool separate)
+        {
+            var heading=Paragraph(section.Heading,size:19,bold:true);
+            heading.Kind="report-heading";
+            heading.Marker=separate?"separator":null;
+            heading.Bold=section.Fields().Any()||section.RichDescription!=null||section.Description!=null;
+            yield return heading;
+            foreach(var field in section.Fields())
             {
-                var heading=Paragraph(section.Heading,size:19,bold:true);
-                heading.Kind="report-heading";
-                heading.Marker=separate?"separator":null;
-                heading.Bold=section.Fields().Any()||section.RichDescription!=null||section.Description!=null;
-                yield return heading;
-                separate=true;
-                foreach(var field in section.Fields())
-                {
-                    var paragraph=Paragraph(field.Key+" — ",bold:true);
-                    paragraph.Children.Add(new RichNode{Kind="run",Text=field.Value});
-                    yield return paragraph;
-                }
-                if(section.RichDescription==null&&section.Description==null)continue;
-                yield return Paragraph("Opis",bold:true);
-                if(section.RichDescription!=null)
-                    foreach(var block in NoteCodec.Read(section.RichDescription).Blocks)yield return block;
-                else foreach(var line in section.Description.Replace("\r\n","\n").Replace('\r','\n').Split('\n'))yield return Paragraph(line);
+                var paragraph=Paragraph(field.Key+" — ",bold:true);
+                paragraph.Children.Add(new RichNode{Kind="run",Text=field.Value});
+                yield return paragraph;
             }
+            if(section.RichDescription==null&&section.Description==null)yield break;
+            var label=Paragraph("Opis",bold:true);
+            label.Kind="report-description";
+            yield return label;
+            if(section.RichDescription!=null)
+                foreach(var block in NoteCodec.Read(section.RichDescription).Blocks)yield return block;
+            else foreach(var line in section.Description.Replace("\r\n","\n").Replace('\r','\n').Split('\n'))yield return Paragraph(line);
         }
         static RichNode Paragraph(string text,int size=12,bool bold=false)
         {
@@ -99,7 +107,7 @@ namespace HexMapEditor
                 for(int i=0;i<Sections.Count;i++)
                 {
                     var section=Sections[i];
-                    if(i!=0){target.WriteLine("----------------");target.WriteLine();}
+                    target.WriteLine("----------------");target.WriteLine();
                     target.WriteLine("=== "+section.Heading+" ===");
                     foreach(var field in section.Fields())target.WriteLine(field.Key+" — "+field.Value);
                     if(section.Description!=null){target.WriteLine("Opis");target.WriteLine(section.Description);}

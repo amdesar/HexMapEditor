@@ -153,23 +153,30 @@ namespace HexMapEditor
     {
         internal ExportResultDialog(string kind,string path,string summary)
         {
-            Text="Eksport zakończony";ClientSize=new Size(448,summary==null?134:174);
+            Text="Eksport zakończony";ClientSize=new Size(448,summary==null?191:231);
             Font=new Font("Segoe UI",9);FormBorderStyle=FormBorderStyle.FixedDialog;
             StartPosition=FormStartPosition.CenterParent;MaximizeBox=MinimizeBox=false;
-            var body=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(14),ColumnCount=1,RowCount=summary==null?3:4};
+            var body=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(14),ColumnCount=1,RowCount=summary==null?5:6};
             Controls.Add(body);
             body.RowStyles.Add(new RowStyle(SizeType.Absolute,26));
             body.RowStyles.Add(new RowStyle(SizeType.Absolute,31));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute,28));
+            body.RowStyles.Add(new RowStyle(SizeType.Absolute,26));
             body.Controls.Add(new Label{Text="Poprawnie wyeksportowano: "+kind,Dock=DockStyle.Fill,UseMnemonic=false},0,0);
             var file=new Label{Text=Path.GetFileName(path),Dock=DockStyle.Fill,AutoEllipsis=true,UseMnemonic=false,AccessibleDescription=path};
-            var tip=new ToolTip();tip.SetToolTip(file,path);Disposed+=(s,e)=>tip.Dispose();
+            var nameFont=new Font(Font.FontFamily,12,FontStyle.Bold);
+            file.Font=nameFont;Disposed+=(s,e)=>nameFont.Dispose();
+            var tip=new ToolTip();tip.SetToolTip(file,file.Text);Disposed+=(s,e)=>tip.Dispose();
             body.Controls.Add(file,0,1);
+            var location=new DarkTextBox{Text=path,ReadOnly=true,Dock=DockStyle.Fill,AccessibleName="Pełna ścieżka zapisanego pliku"};
+            body.Controls.Add(location,0,2);
+            body.Controls.Add(new Label{Text="Rozmiar pliku: "+new FileInfo(path).Length.ToString("N0")+" B",Dock=DockStyle.Fill},0,3);
             if(summary!=null)
             {
                 body.RowStyles.Add(new RowStyle(SizeType.Absolute,40));
-                body.Controls.Add(new Label{Text=summary,Dock=DockStyle.Fill},0,2);
+                body.Controls.Add(new Label{Text=summary,Dock=DockStyle.Fill},0,4);
             }
-            var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};
+            var actions=new FlowLayoutPanel{Anchor=AnchorStyles.None,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,WrapContents=false};
             body.Controls.Add(actions,0,body.RowCount-1);
             var open=new EditorButton{Text="Otwórz plik",Width=118,Height=32};
             ChoiceStyle.Apply(open,true);
@@ -181,6 +188,7 @@ namespace HexMapEditor
             var close=new EditorButton{Text="Zamknij",Width=118,Height=32,Destructive=true,DialogResult=DialogResult.Cancel};
             actions.Controls.AddRange(new Control[]{open,folder,close});
             CancelButton=close;
+            Shown+=(s,e)=>close.Focus();
             open.Click+=(s,e)=>Open(path);
             folder.Click+=(s,e)=>Open(Path.GetDirectoryName(path));
         }

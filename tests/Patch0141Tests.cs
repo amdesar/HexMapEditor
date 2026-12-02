@@ -203,7 +203,7 @@ namespace HexMapEditor.Tests
             using(var xml=archive.GetEntry("word/document.xml").Open())
             {
                 var doc=XDocument.Load(xml);XNamespace w="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-                Check(doc.Descendants(w+"keepNext").Count()==42&&doc.Descendants(w+"pBdr").Count()==41&&
+                Check(doc.Descendants(w+"keepNext").Count()==44&&doc.Descendants(w+"pBdr").Count()==42&&
                     doc.Descendants(w+"tbl").Any()&&doc.Descendants(w+"numPr").Any()&&archive.Entries.Any(e=>e.FullName.StartsWith("word/media/")),
                     "DOCX heading and separator, table, list or image missing");
             }
