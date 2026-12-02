@@ -33,9 +33,10 @@
 | 0.14.1 | Rozmiary narzędzi, kotwica rysunku przy zmianie siatki, dopracowane eksporty i upuszczanie obrazów na opis |
 | 0.15.0 | Lokalne maskowanie obrysów obiektów, odrysowanie prawego panelu przy zmianie szerokości i czytelniejszy wynik eksportu |
 | 0.15.1 | Zamaskowane szczegóły, nawigacja liczbowa, pomiary powitania oraz wersje zapisu i eksportu w raportach |
+| 0.16.0 | Kampania stabilizacyjna, próby dystrybucji i trwałe próbki zgodności map |
 | 1.0.0 | Wyłącznie oznaczenia wersji, bez nowych zmian funkcjonalnych/stylistycznych |
 
-Wszystkie funkcje, poprawki i audyty kończą się przed1.0. Od1.0 nowsze wydania mają otwierać mapy/presety/biblioteki1.0 i kolejnych publicznych wersji. Nie wdrażamy teraz systemu przyszłych migracji ani konwersji0.x.
+Wszystkie funkcje, poprawki i audyty kończą się przed 1.0. Obowiązkowa zgodność map w nowszych wersjach obejmuje pliki zapisane przez 0.16.0 i kolejne wydania. Od 1.0 dotychczasowe założenie zgodności obejmuje również presety i biblioteki 1.0 oraz kolejnych publicznych wersji. Zestaw 0.16.0 służy przyszłym testom odczytu. [Próbki map](../tests/references/0.16.0/README.md).
 
 Scalanie heksów pozostaje odłożone. Osadzone zasoby można importować z otwartych map. Pozostałe backlogi paneli, UX zapisów presetów, lokalnych ustawień/górnego paska i kolejki pozostają odrębne. High/Low pozostaje ustawieniem sesji.
 

@@ -225,3 +225,43 @@ Każda próba ma identyfikator, commit lub build, dane, kroki, wynik oczekiwany,
 - **Ostatnia ukończona próba** — E3-09 (testy kontrolek), następnie domknięto część E3-08 (błąd nadpisania własnego ZIP). Po zamknięciu okien przez użytkownika ponownie otwarto tylko kopie potrzebne do dokończenia E3-07 i E3-08. Zapisane wcześniejsze wyniki pozostały. Nie ma scenariusza przerwanego, od którego zależy E4. Testowe Portable i dokument Worda zamknięto, pliki pozostają w `tests/_work`.
 - **Git** — HEAD `8a6e274`, `master` dwa lokalne commity przed `origin/master`. Czysty indeks. Zmiany robocze E3 obejmują dziennik oraz `tests/Patch0150Documents.cs`, `tests/Patch0151Tests.cs` i `tests/Run-Patch0150Tests.ps1`. Kod aplikacji, główny EXE i pakowanie odpowiadają `f3c60f5` (0.15.1). `git diff --check` przeszedł.
 - **Następny krok po poleceniu użytkownika** — odczytać checkpoint i sprawdzić, czy lokalne zmiany E3 ograniczają się do wskazanych plików. Następnie rozpocząć E4 od ustalenia odizolowanego środowiska Setup i przygotowania końcowego builda oraz próbek zgodności 0.16.0. Odbiór lokalnego Setup i ewentualny odbiór online zapisać osobno. E3 nie uruchomił E4.
+
+## E4 — finalny build, dystrybucja i próbki zgodności
+
+### E4-01 — Zabezpieczenie wyników E3
+
+- **Build i wejście** — HEAD `8a6e274` i dokładnie cztery pliki wymienione w checkpointcie E3, czysty indeks. Kod i EXE na bazie `f3c60f5`.
+- **Oczekiwanie i wynik — PASS.** Zapisano wyłącznie wyniki E3 w oddzielnym lokalnym commicie `b3b2c2c`. Potwierdzono czyste drzewo po commicie. E1–E3 pozostają bez powtórzeń. Ocena prawego panelu obejmuje stany po puszczeniu. Ocena obrazu w ruchu i pauzy z wciśniętą myszą pozostaje niewykonana.
+- **Dowód** — `git show --stat b3b2c2c` i `git status --short --branch`.
+
+### E4-02 — Jedna kompilacja, metadane i paczki
+
+- **Build i wejście** — Windows x64 26300.9974, pełny .NET Framework Release 534296, csc 14.8.10001.0, Inno Setup 6.7.4. Kod E4 zapisano wraz z głównym EXE w `0b5e1d6`. Produkcyjne paczki utworzono przez `Build.ps1` i `packaging/Build-Packages.ps1` z jednym EXE.
+- **Oczekiwanie i wynik — PASS.** EXE i Setup mają FileVersion i ProductVersion 0.16.0.0. Rozpakowany ZIP ma cztery oczekiwane pliki. Porównanie binarne potwierdziło identyczność głównego EXE, kandydata, Portable oraz obu kopii wdrożonych testowymi Setup. Pierwsze wywołanie `File.Replace` z pustą ścieżką kopii zapasowej odmówiło przed podmianą. Po sprawdzeniu niezmienionego hasha poprzedniego EXE powtórzono samą podmianę z jawną ścieżką kopii w `tests/_work`.
+- **Dowód** — Główny EXE SHA-256 `6E32E87B202A64D3AA629A11168C7F476BC4C85C3A9DFFBB92FF4B6380050792`. `build.log`, `packaging.log` i oba końcowe pliki w `tests/_work/stabilizacja-0160-e4`. [SHA-256 paczek](raport-0.16.0.md#6-pliki-sha-256-i-git).
+
+### E4-03 — Gotowy Portable i wersja raportu
+
+- **Build i wejście** — końcowy ZIP rozpakowano do nowego `tests/_work/stabilizacja-0160-e4/Portable`.
+- **Oczekiwanie i wynik — PASS, zwykły EXE.** Powitanie 0.16.0 początkowo bez MRU. Utworzenie Flat Top 15×10, pomalowanie C3 na Woda, Ctrl+S, zamknięcie karty i ponowne otwarcie z MRU pokazały pomalowany heks. Mapa pod `Portable/Library/Hexmaps`. MRU obok EXE. PDF z zapisanej mapy pokazuje „Mapa ostatnio zapisana w: HexMapEditor 0.16.0”, „Raport wyeksportowany przez: HexMapEditor 0.16.0” i C3 Woda. Tekst PDF odczytano automatycznie po zapisie w zwykłym EXE.
+- **Dowód** — `Portable/Library/Hexmaps/Nowa mapa.hexmap`, `Portable/recent-projects.json`, `Portable/Library/Exports/Text/Nowa mapa.pdf` i `portable-report.txt`.
+
+### E4-04 — Świeży Setup i lokalna aktualizacja
+
+- **Build i wejście** — rzeczywiste instalatory Inno Setup z opcją `-Fixture`. Świeża próba ma identyfikator `HME0160FreshA`. Odrębna ścieżka upgrade zachowuje `HME0160UpgradeA` w obu wersjach. Instalatory korzystają z odrębnych wpisów odinstalowania i katalogów testowych. Tryb bieżącego użytkownika na tym samym komputerze, bez rejestracji skojarzeń. Upgrade startuje z EXE 0.15.1.0 z commita `f3c60f5` (SHA-256 `CDF3C50C8F5A321731A36CD2FCCAFDECCE65163F53A76A59D90284F305DD305C`).
+- **Oczekiwanie i wynik — PASS dla testowych Setup i zwykłych EXE.** Świeży Setup zapisał program i MRU pod `Fresh/Program` i `Fresh/Program/Data`, a Library pod `Fresh/Separate Library`. Edytor 0.16.0 zapisał i ponownie otworzył nową mapę z pomalowanym A1. Upgrade bez deinstalacji i bez ponownego ustawiania katalogów zachował ścieżki pod `Upgrade`. Siedem sum przed i po jest identycznych, w tym mapa, grafika, metadane, preset i MRU. Edytor po upgrade otworzył starą mapę z MRU i pokazał „Paleta zgodna z zapisanym presetem”.
+- **Produkcja — BLOKADA.** Produkcyjny Setup używa stałego `AppId=HexMapEditor.Windows`. Samo `/DIR` nie separuje rejestracji i wykrywania wcześniejszej instalacji. Brak dostępnego Windows Sandbox, a `Get-VM` bez piaskownicy zakończył się odmową uprawnień. Produkcyjnego Setup nie uruchamiano. Potrzeba odizolowanego Windows do dwóch prób produkcyjnych, z tym samym AppId w obrębie upgrade. Brakuje również porównania z EXE zainstalowanym produkcyjnym Setup. Publiczne pobranie przez aktualizator — NIE WYKONANO, osobna próba po publikacji.
+- **Dowód** — `Fresh/install.log`, `Upgrade/install.log`, `Upgrade/upgrade.log`, `Upgrade/before.sha256`, `Upgrade/after.sha256`. Oba testowe wpisy odinstalowania pod `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall` mają oddzielne klucze zaczynające się od `HexMapEditor.Fixture.`.
+
+### E4-05 — Trwałe mapy zgodności i ponowny odczyt
+
+- **Build i wejście** — dokładny EXE 0.16.0.0. Prosta mapa z E4-03 oraz własna syntetyczna próbka Pointy Top 9×8 oparta na E1. Końcowy writer zapisał ją w nowym pliku z metadanymi 0.16.0 przez `tests/Run-StabilizationE4.ps1`. Zestaw trwały w `tests/references/0.16.0`.
+- **Oczekiwanie i wynik — PASS, automat z dokładną kopią binarium.** Ponowny odczyt map i zapis osobnych kopii bez zawartości Library. Wymiary prostej siatki i Woda w C3 zachowane. Złożona próbka zachowała grafikę i źródło terenu, ikonę, tło, opis z obrazem, kreskę, obiekty i grupę, obie maski, preset 5 i wagi. Tester porównał ponowną serializację i potwierdził niezmienione sumy oryginałów.
+- **Zwykły EXE — PASS, kontrola reprezentatywna.** Drugi Portable z końcowego ZIP, kopią złożonej mapy i dołączoną Library otworzył właściwy preset, obie instancje, rysunek i maski. Heks A1 wyświetlił „Żółw”, ikonę Miasto oraz „Zażółć gęślą jaźń” z testowym obrazem osadzonym w opisie.
+- **Dowód** — `ReferenceStage2/results.log`, `ReferenceVerify/results.log`, `ReferencePortableUi` i trwały [manifest wraz z instrukcją](../tests/references/0.16.0/README.md).
+
+## Raport E4 i checkpoint
+
+**E4 — kandydat sprawdzony z blokadą produkcyjnego Setup.** Ostatnia ukończona próba E4-05. Próby przerwane wymagające ponowienia — brak. Świeżą instalację i upgrade trzeba wykonać dokładnie produkcyjnym Setup w odizolowanym Windows. Jeżeli obie przejdą, można odrębnie wykonać test publicznego aktualizatora po publikacji. Nie ponawiać E1–E3 ani odbioru Portable bez powodu. Testowe pliki i instalacje pozostają pod `tests/_work/stabilizacja-0160-e4`. Dalsza próba nie zależy od stanu otwartych okien.
+
+Git — zabezpieczony osobno E3 `b3b2c2c`, build `0b5e1d6`, a końcowy commit E4 to commit dodający [raport](raport-0.16.0.md). Czysty lokalny `master`, pięć commitów przed lokalnym `origin/master`. Podsumowanie i paczki opisuje raport. Push, tag i publikacja nie zostały wykonane.
