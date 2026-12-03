@@ -103,9 +103,9 @@ namespace HexMapEditor
         {
             var scroll=new BufferedPanel{Dock=DockStyle.Fill,AutoScroll=true,Padding=new Padding(12)};
             hexDetailScroll=scroll;
-            hexBody=new Panel{Dock=DockStyle.Top};
+            hexBody=new BufferedPanel{Dock=DockStyle.Top};
             scroll.Controls.Add(hexBody);right.Controls.Add(scroll);
-            hexSummary=new TableLayoutPanel {Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1,
+            hexSummary=new BufferedDetailTable(compositeChildren: true) {Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1,
                 Padding=new Padding(6,7,0,0)};
             hexDetailName=new DetailNameHeader("Własna nazwa heksa",RenameSelectedHex,tips,true);
             hexDetailName.Margin=Padding.Empty;
@@ -113,7 +113,7 @@ namespace HexMapEditor
             var detailsFont=DetailMetadataFont();
             hexTerrain=new DetailCaption{Contrast=true,Dock=DockStyle.Fill,Font=detailsFont,Margin=Padding.Empty};
             hexIcon=new DetailCaption{Font=detailsFont,Dock=DockStyle.Fill,Margin=Padding.Empty};
-            var summaryRows=new TableLayoutPanel{Dock=DockStyle.Top,Height=82,ColumnCount=2,RowCount=2,Margin=Padding.Empty};
+            var summaryRows=new BufferedDetailTable{Dock=DockStyle.Top,Height=82,ColumnCount=2,RowCount=2,Margin=Padding.Empty};
             summaryRows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             summaryRows.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,84));
             summaryRows.RowStyles.Add(new RowStyle(SizeType.Percent,50));
@@ -128,13 +128,21 @@ namespace HexMapEditor
             hexSummary.Controls.Add(hexObjectTitle);
             hexObjects=new BufferedFlowPanel{Dock=DockStyle.Top,WrapContents=true,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink};
             hexSummary.Controls.Add(hexObjects);
-            hexNoteFooter=new Panel{Dock=DockStyle.Top,Height=28};
+            hexNoteFooter=new BufferedPanel{Dock=DockStyle.Top,Height=28};
             hexNoteFooter.Paint+=(s,e)=>e.Graphics.DrawLine(Pens.DimGray,0,0,hexNoteFooter.Width,0);
             var title=DetailSection("Opis");title.Dock=DockStyle.Fill;
             expandDescription=PropertyButton("Powiększ opis",()=>{descriptionExpanded=!descriptionExpanded;UpdateHexDescriptionLayout();});
             hexNoteFooter.Controls.Add(title);
             cellDescription.AddExpandButton(expandDescription);
             cellDescription.Dock=DockStyle.Fill;
+            // The HWND backing ElementHost clears independently of WinForms.
+            // Apply the panel colour whenever WPF attaches to a new native target.
+            System.Windows.PresentationSource.AddSourceChangedHandler(cellDescription.Box,(s,e)=>{
+                var source=e.NewSource as System.Windows.Interop.HwndSource;
+                if(source==null || source.CompositionTarget==null)return;
+                var color=right.BackColor;
+                source.CompositionTarget.BackgroundColor=System.Windows.Media.Color.FromRgb(color.R,color.G,color.B);
+            });
             hexBody.Controls.Add(cellDescription);hexBody.Controls.Add(hexNoteFooter);hexBody.Controls.Add(hexSummary);
             scroll.Layout+=(s,e)=>SizeHexBody();
             hexSummary.SizeChanged+=(s,e)=>SizeHexBody();

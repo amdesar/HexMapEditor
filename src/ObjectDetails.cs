@@ -65,7 +65,15 @@ namespace HexMapEditor
             LayoutLeftSections();
             UpdateInkSettings();
         }
-        TableLayoutPanel PropertyTable(Control parent){var t=new TableLayoutPanel{ColumnCount=2,Padding=new Padding(4)};t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,111));t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));parent.Controls.Add(t);return t;}
+        TableLayoutPanel PropertyTable(Control parent, TableLayoutPanel table)
+        {
+            table.ColumnCount=2;
+            table.Padding=new Padding(4);
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,111));
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            parent.Controls.Add(table);
+            return table;
+        }
         static void EnsurePropertyRows(TableLayoutPanel table,int row){while(table.RowStyles.Count<=row)table.RowStyles.Add(new RowStyle(SizeType.AutoSize));}
         void PropertyRow(TableLayoutPanel t,int row,string label,Control input){EnsurePropertyRows(t,row);SetDetailRowHeight(t,row,36);t.Controls.Add(new DetailCaption{Text=label,AutoSize=true,Anchor=AnchorStyles.Left},0,row);input.Dock=DockStyle.Fill;input.Margin=new Padding(4,3,4,3);input.MinimumSize=new Size(0,26);input.AccessibleName="Obiekt/grupa: "+label;t.Controls.Add(input,1,row);}
         void SpanRow(TableLayoutPanel t,int row,Control input){EnsurePropertyRows(t,row);input.Dock=DockStyle.Fill;input.Margin=new Padding(4,5,4,5);t.Controls.Add(input,0,row);t.SetColumnSpan(input,2);}
@@ -118,7 +126,7 @@ namespace HexMapEditor
             right.Controls.Add(objectDetailPanel);
             detailBody=new BufferedPanel();
             objectDetailPanel.Controls.Add(detailBody);
-            instanceLayout=PropertyTable(detailBody);
+            instanceLayout=PropertyTable(detailBody, new TableLayoutPanel());
             objectName=new DetailNameHeader("Nazwa obiektu",value=>EditInstance("name",o=>o.Name=value,false),tips);
             SpanRow(instanceLayout,0,objectName);
             SetDetailRowHeight(instanceLayout,0,64);
@@ -210,7 +218,10 @@ namespace HexMapEditor
                 }
                 var offset=objectDetailPanel.AutoScrollPosition;
                 detailBody.Bounds=new Rectangle(padding.Left+offset.X,padding.Top+offset.Y,Math.Max(1,width),height);
-                table.Bounds=new Rectangle(0,0,Math.Max(1,width),height);
+                var bounds=new Rectangle(0,0,Math.Max(1,width),height);
+                if(group && rightResizing && groupState.Visible && table.Bounds!=bounds)
+                    SetGroupGripBounds(bounds);
+                else table.Bounds=bounds;
             }
             finally { arrangingDetails=false; }
         }

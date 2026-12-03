@@ -19,9 +19,26 @@ namespace HexMapEditor
         MemberMatrix groupMatrix;
         string groupStateSignature, groupMembersSignature;
 
+        void SetGroupGripBounds(Rectangle bounds)
+        {
+            // Resizing the native combo can paint its ancestors while TableLayout
+            // is still positioning the matrix and action rows. Defer that paint
+            // for this layout pass; the dock paints the finished tree before returning.
+            var stateSlot=groupState.Parent;
+            stateSlot.SuspendLayout();
+            try
+            {
+                groupLayout.Bounds = bounds;
+                // Include vacated cell backgrounds as well as the child windows
+                // in the first paint requested by the combo at its final size.
+                groupLayout.Invalidate(true);
+            }
+            finally { stateSlot.ResumeLayout(true); }
+        }
+
         void BuildGroupDetails(Control parent)
         {
-            groupLayout = PropertyTable(parent);
+            groupLayout = PropertyTable(parent, new BufferedDetailTable());
             groupLayout.Hide();
             groupName = new DetailNameHeader("Nazwa grupy", value => EditGroup("name", g => g.Name=value, false), tips);
             SpanRow(groupLayout,0,groupName);
@@ -56,7 +73,7 @@ namespace HexMapEditor
             PropertyRow(groupLayout,7,"Blokada ruchu",PropertyLine(WidthAlignedSwitch(groupLock)));
             SpanRow(groupLayout,8,DetailSection("Ustawienia indywidualne"));
             SpanRow(groupLayout,9,new DetailCaption { Text="Włącz, aby użyć wartości grupy.",AutoSize=true });
-            groupMatrix = new MemberMatrix("Użyj wartości grupy");
+            groupMatrix = new MemberMatrix("Użyj wartości grupy", resizeWithGrip: true);
             groupMatrix.ColumnClicked = property => EditGroup("column",g=>{
                 var eligible=property==GroupProperty.Fog?map.Objects.Where(o=>g.Members.Contains(o.Id)&&
                     ObjectFogLevel(o)==0&&GroupRules.Allows(map,GroupRules.EffectiveSide(g,o))).Select(o=>o.Id).ToArray():null;

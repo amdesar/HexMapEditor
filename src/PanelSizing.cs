@@ -24,13 +24,24 @@ namespace HexMapEditor
             internal int X,Y,Width,Height,Flags;
         }
 
+        bool positioningGrip;
+
+        internal void SetGripBounds(Rectangle bounds)
+        {
+            positioningGrip = true;
+            try { Bounds = bounds; }
+            finally { positioningGrip = false; }
+        }
+
         protected override void WndProc(ref Message message)
         {
-            const int Changing=0x0046,NoCopyBits=0x0100;
+            const int Changing=0x0046,NoCopyBits=0x0100,NoRedraw=0x0008;
             if(message.Msg==Changing&&message.LParam!=IntPtr.Zero)
             {
                 var position=(NativePosition)Marshal.PtrToStructure(message.LParam,typeof(NativePosition));
                 position.Flags|=NoCopyBits;
+                // The caller repaints the dock and the exposed canvas after child layout.
+                if (positioningGrip) position.Flags |= NoRedraw;
                 Marshal.StructureToPtr(position,message.LParam,false);
             }
             base.WndProc(ref message);
@@ -39,8 +50,8 @@ namespace HexMapEditor
         internal void PaintTree()
         {
             if(!IsHandleCreated||!Visible)return;
-            const uint Invalidate=0x0001,Erase=0x0004,AllChildren=0x0080,UpdateNow=0x0100;
-            RedrawWindow(Handle,IntPtr.Zero,IntPtr.Zero,Invalidate|Erase|AllChildren|UpdateNow);
+            const uint Invalidate=0x0001,Erase=0x0004,AllChildren=0x0080,UpdateNow=0x0100,Frame=0x0400;
+            RedrawWindow(Handle,IntPtr.Zero,IntPtr.Zero,Invalidate|Erase|AllChildren|UpdateNow|Frame);
         }
 
         [DllImport("user32.dll")]
@@ -107,10 +118,13 @@ namespace HexMapEditor
             var next=new Rectangle(Math.Max(0,ClientSize.Width-width),top,width,height);
             var previous=right.Bounds;
             if(previous==next)return;
-            right.SuspendLayout();
-            try{right.Bounds=next;}
-            finally{right.ResumeLayout(true);}
+            if (live) right.SetGripBounds(next);
+            else right.Bounds=next;
             if(!right.Visible)return;
+
+            // Finish the panel at its new coordinates before painting any map layers.
+            if (live) right.PaintTree();
+            else right.Invalidate(true);
 
             if(previous.Left<next.Left)
             {
@@ -123,13 +137,6 @@ namespace HexMapEditor
                     if(live)canvas.Update();
                 }
             }
-            if(live)
-            {
-                // Commit the laid-out content and the two moving edge controls together
-                // before processing the next movement of the grip.
-                right.PaintTree();
-            }
-            else right.Invalidate(true);
         }
         void BeginRightResize(int screenX)
         {

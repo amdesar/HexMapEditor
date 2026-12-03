@@ -7,6 +7,29 @@ using System.Windows.Forms;
 
 namespace HexMapEditor
 {
+    internal sealed class BufferedDetailTable : TableLayoutPanel
+    {
+        readonly bool compositeChildren;
+
+        internal BufferedDetailTable(bool compositeChildren = false)
+        {
+            this.compositeChildren = compositeChildren;
+            DoubleBuffered = true;
+            ResizeRedraw = true;
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var parameters = base.CreateParams;
+                // Only the native hex header uses this. ElementHost must stay outside.
+                if (compositeChildren) parameters.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
+                return parameters;
+            }
+        }
+    }
+
     internal sealed class DetailCaption : Label
     {
         internal bool Contrast;
@@ -194,9 +217,14 @@ namespace HexMapEditor
         internal Action<string> MemberClicked;
         internal Action<string,GroupProperty,bool> ValueChanged;
 
-        internal MemberMatrix(string actionName)
+        internal MemberMatrix(string actionName, bool resizeWithGrip = false)
         {
             this.actionName=actionName;
+            if (resizeWithGrip)
+            {
+                DoubleBuffered = true;
+                ResizeRedraw = true;
+            }
             AutoSize=true;AutoSizeMode=AutoSizeMode.GrowAndShrink;ColumnCount=6;
             BackColor=Color.FromArgb(34,38,48);AccessibleName=actionName;
         }
