@@ -6,7 +6,7 @@ namespace HexMapEditor
     {
         internal const string Owner = "amdesar";
         internal const string Repository = "HexMapEditor";
-        internal const bool IncludePrereleases = true;
+        internal const bool IncludePrereleases = false;
         internal const string ProjectUrl = "https://github.com/" + Owner + "/" + Repository;
     }
 }
