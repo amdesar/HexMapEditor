@@ -31,6 +31,17 @@ Pomiar bazowy E2 dotyczy mapy Pointy Top 60×60. W głównej próbie widok zawie
 
 `fc.exe /b` potwierdził identyczność głównego EXE z kandydatem, EXE z końcowego ZIP-a i EXE obu **testowych** instalacji. Porównanie z EXE zainstalowanym przez **produkcyjny** Setup pozostaje częścią zablokowanej próby. Oba warianty testowe powstały z tego samego kodu instalatora z opcją `-Fixture`, która nadaje odrębną tożsamość i izoluje konfigurację. Próby odbyły się na tym samym komputerze, w nowych katalogach. Logi i uruchamiane kopie są w `tests/_work/stabilizacja-0160-e4`. Klucze, ścieżki i dowody opisuje [dziennik E4](testy-0.16.0.md#e4--finalny-build-dystrybucja-i-próbki-zgodności).
 
+### Wznowienie odbioru produkcyjnego — 03.12.2026
+
+Obie końcowe paczki istnieją i mają SHA-256 zgodne z sekcją 6. Główny EXE ma FileVersion i ProductVersion `0.16.0.0` i tę samą sumę co w raporcie. Do próby upgrade odnaleziono produkcyjny Setup 0.15.1 w `tests/_work/patch-0151-ready/packages`. Jego SHA-256 to `CC1676AF8DFCBB7DC85559318E3D274F2F8E97078271B4C103FCB8EB5CD36AF9`, zgodnie z [raportem 0.15.1](raport-0.15.1.md#6-paczki-i-git). Użycie tej kopii jest przewidziane dopiero po uzyskaniu dostępu do odizolowanego Windows.
+
+| Próba produkcyjna | Status po wznowieniu | Dowód i pozostałe sprawdzenie |
+|---|---|---|
+| Świeża instalacja, zapis i ponowne otwarcie mapy | **BLOKADA** | Produkcyjnego Setup nie uruchomiono. Brakuje dowodu zapisu i odczytu mapy oraz porównania wersji i SHA-256 zainstalowanego EXE. |
+| Lokalny upgrade z 0.15.1 bez deinstalacji | **BLOKADA** | Oba produkcyjne instalatory są dostępne z właściwymi sumami. Próba wymaga osobnego stanu Windows. Brakuje potwierdzenia zachowania ścieżek, mapy, grafiki, presetu, Library i otwarcia mapy z MRU oraz porównania wersji i SHA-256 zainstalowanego EXE. |
+
+Odczyt Hyper‑V przez CIM pokazał wyłącznie host, bez zarejestrowanego gościa. `Get-VM` nadal zwraca brak uprawnień. Nie znaleziono pliku uruchomieniowego ani pakietu Windows Sandbox. Odczyt stanu funkcji opcjonalnej wymaga podniesienia uprawnień. Kontrolę wykonano bez zmian konfiguracji hosta. Brakuje dostępu do jednorazowego Windows lub maszyny wirtualnej z dwoma niezależnymi stanami. [Dowody wznowienia w dzienniku](testy-0.16.0.md#e4-06--wznowienie-odbioru-produkcyjnego-setup).
+
 ## 4. Mapy referencyjne 0.16.0
 
 Trwały zestaw zawiera prostą mapę Flat Top 15×10 i złożoną Pointy Top 9×8. Pierwszą zapisano w zwykłym Portable, drugą końcowym writerem uruchomionym z dokładnego EXE przez runner. Automatyczny odczyt bez zawartości Library i ponowny zapis kopii potwierdziły oczekiwane dane. Obie ponownie odczytane kopie dały tę samą serializację co wejścia. SHA-256 obu oryginałów pozostał ten sam. Osobno zwykły EXE z dołączoną testową Library otworzył złożoną próbkę z teksturą, ikoną, tłem, rysunkiem, dwiema instancjami, maskami i właściwym presetem. W A1 pokazano tekst i osadzony obraz.
@@ -59,4 +70,4 @@ Kanciastość Rysika pozostaje znaną, zaakceptowaną cechą obecnego efektu. Ch
 
 ZIP zawiera `HexMapEditor.exe`, `deployment.mode`, `README-Portable.txt` i `LICENSE`. Nazwy w README odpowiadają obu paczkom i zaplanowanemu tagowi `v0.16.0`. Paczki i logi pozostają ignorowane. Zestaw map i runner trafiły do Git.
 
-Commity kampanii to E1 `55f80ed`, E2 `8a6e274`, E3 `b3b2c2c`, build i EXE 0.16.0 `0b5e1d6`. Końcowy commit E4 to commit dodający ten raport, dostępny przez `git log -1 --format=%H -- docs/raport-0.16.0.md`. Stan końcowy to czysty lokalny `master`, pięć commitów przed lokalnym `origin/master`. Nie wykonano pushu, tagowania ani publikacji. [Gotowiec opisu GitHub Release](release-0.16.0.md).
+Commity kampanii to E1 `55f80ed`, E2 `8a6e274`, E3 `b3b2c2c`, build i EXE 0.16.0 `0b5e1d6` oraz przygotowanie kandydata E4 `b5a8d41`. Wznowienie rozpoczęło się na czystym lokalnym `master` z HEAD `b5a8d41`, pięć commitów przed lokalnym `origin/master`. Aktualny commit docelowy materiału do wydania ustala `git log -1 --format=%H -- docs/raport-0.16.0.md`. Nie wykonano pushu, tagowania ani publikacji. [Gotowiec opisu GitHub Release](release-0.16.0.md).
